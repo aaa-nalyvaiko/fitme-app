@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Block, BlockTitle, Link, List, ListItem, Navbar, NavbarBackLink, Page, Segmented, SegmentedButton } from 'konsta/react';
+import { Block, List, ListItem, Navbar, NavbarBackLink, Page, Segmented, SegmentedButton } from 'konsta/react';
 import { fmtDate, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { compare, fmt, isRepsBased, metrics, summaryLabel } from '../logic/progress';
 import type { Workout } from '../model/types';
 import { Muted, VerdictBadge } from '../ui/common';
+import { NavIconButton } from '../ui/ios';
 import ExerciseEditor from './ExerciseEditor';
+import { SectionHeader } from '../ui/ios';
 
 export default function ExerciseScreen({ id }: { id: string }) {
   const nav = useNav();
@@ -28,13 +30,17 @@ export default function ExerciseScreen({ id }: { id: string }) {
   return (
     <Page className="pb-16">
       <Navbar
-        title={ex.name}
         left={<NavbarBackLink text="Упражнения" onClick={nav.back} />}
-        right={<Link onClick={() => setEditing(true)}>Изм.</Link>}
+        right={<NavIconButton kind="edit" label="Изменить упражнение" onClick={() => setEditing(true)} />}
       />
+      {/* Длинные названия — в контенте, а не в хедере */}
+      <div className="px-4 mb-4">
+        <h1 className="text-[28px] font-bold leading-tight">{ex.name}</h1>
+        <Muted className="text-[15px]">{[ex.zone, ex.muscles.join(', ')].filter(Boolean).join(' · ')}</Muted>
+      </div>
 
-      <Block strong inset className="!mt-4">
-        <Segmented strong>
+      <Block strong inset>
+        <Segmented strong rounded>
           <SegmentedButton active={metric === 'best'} onClick={() => setMetric('best')}>
             {repsBased ? 'Лучший подход' : 'e1RM'}
           </SegmentedButton>
@@ -48,7 +54,7 @@ export default function ExerciseScreen({ id }: { id: string }) {
         <Chart values={points.map((p) => (metric === 'best' ? p.m.best : p.m.volume))} labels={points.map((p) => fmtDate(p.w.date))} />
       </Block>
 
-      <BlockTitle>Параметры</BlockTitle>
+      <SectionHeader title="Параметры" />
       <List strong inset>
         <ListItem title="Мышцы" after={ex.muscles.join(', ') || '—'} />
         <ListItem title="Оборудование" after={ex.equipment + (ex.twoDumbbells ? ', две гантели' : '')} />
@@ -58,14 +64,14 @@ export default function ExerciseScreen({ id }: { id: string }) {
       </List>
       {ex.technique && (
         <>
-          <BlockTitle>Техника</BlockTitle>
+          <SectionHeader title="Техника" />
           <Block strong inset className="text-[15px]">
             {ex.technique}
           </Block>
         </>
       )}
 
-      <BlockTitle>История</BlockTitle>
+      <SectionHeader title="История" />
       <List strong inset>
         {[...history].reverse().map(({ w, entry }) => (
           <ListItem

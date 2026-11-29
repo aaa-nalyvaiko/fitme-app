@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Block, BlockTitle, Button, Dialog, DialogButton, Link, List, ListItem, Navbar, Page } from 'konsta/react';
+import { Block, Button, Dialog, DialogButton, Link, List, ListItem, Navbar, Page } from 'konsta/react';
 import { finishWorkout, uid, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { findPrevious, fmt, isRepsBased } from '../logic/progress';
@@ -8,6 +8,7 @@ import {
 } from '../logic/session';
 import type { Exercise, Workout } from '../model/types';
 import { Icon, Muted } from '../ui/common';
+import { SectionHeader } from '../ui/ios';
 
 // ── Помощники: тик, звук, экран не гаснет
 
@@ -383,7 +384,7 @@ export default function SessionScreen({ id }: { id: string }) {
       )}
 
       {/* Дальше по плану */}
-      <BlockTitle>План</BlockTitle>
+      <SectionHeader title="План" />
       <List strong inset>
         {w.entries.map((e, i) => {
           const x = exercises.find((q) => q.id === e.exerciseId);

@@ -33,7 +33,7 @@ export default function ExercisePicker({
           title="Упражнения"
           right={<NavIconButton kind="close" label="Закрыть" onClick={onClose} />}
           subnavbar={
-            <Segmented strong>
+            <Segmented strong rounded>
               {(['Верх', 'Низ', 'Пресс', 'all'] as const).map((z) => (
                 <SegmentedButton key={z} active={zone === z} onClick={() => setZone(z)}>
                   {z === 'all' ? 'Все' : z}

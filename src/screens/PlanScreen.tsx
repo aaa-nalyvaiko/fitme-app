@@ -9,6 +9,7 @@ import { findPrevious, fmt, isRepsBased, recommend, summaryLabel } from '../logi
 import { startWorkout } from '../logic/session';
 import type { Exercise, Workout, WorkoutEntry } from '../model/types';
 import ExercisePicker from '../ui/ExercisePicker';
+import Swipeable from '../ui/Swipeable';
 import { Icon, Muted, NumInput } from '../ui/common';
 import { IOSStepper, IOSSwitch, NavIconButton, Row, SectionHeader } from '../ui/ios';
 
@@ -110,7 +111,8 @@ export default function PlanScreen({ id }: { id: string }) {
         const canApply = !!rec && rec.weight != null && (rec.kind === 'increase' || rec.kind === 'decrease') && first?.weight !== rec.weight;
         const weighted = !isRepsBased(ex);
         return (
-          <section key={entry.id} className="mx-4 mb-4 rounded-[22px] bg-white dark:bg-[#1c1c1e] overflow-hidden">
+          <Swipeable as="div" key={entry.id} className="mx-4 mb-4 rounded-[22px]" onAction={() => save({ ...workout, entries: workout.entries.filter((e) => e.id !== entry.id) })}>
+          <section className="bg-white dark:bg-[#1c1c1e] overflow-hidden">
             {/* Заголовок карточки */}
             <div className="flex items-start gap-3 px-4 pt-3.5 pb-3">
               <span className="mt-0.5 w-6 h-6 rounded-full bg-primary/12 text-primary text-[13px] font-bold flex items-center justify-center tabular-nums">
@@ -172,6 +174,7 @@ export default function PlanScreen({ id }: { id: string }) {
               </Row>
             </div>
           </section>
+          </Swipeable>
         );
       })}
 

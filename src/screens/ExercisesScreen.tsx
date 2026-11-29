@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { BlockTitle, List, ListItem, Navbar, Page, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
-import { fmtDate, useStore } from '../model/store';
+import { List, ListItem, Navbar, Page, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
+import { fmtDate, upsertExercise, useStore } from '../model/store';
+import Swipeable from '../ui/Swipeable';
 import { useNav } from '../nav';
 import type { Exercise, Workout } from '../model/types';
-import { NavIconButton } from '../ui/ios';
+import { NavIconButton, SectionHeader } from '../ui/ios';
 import ExerciseEditor from './ExerciseEditor';
 import { workingSets } from '../logic/progress';
 
@@ -30,14 +31,21 @@ export default function ExercisesScreen() {
   const row = (e: Exercise) => {
     const last = lastDone(workouts, e.id);
     return (
-      <ListItem
+      <Swipeable
         key={e.id}
+        tone={e.archived ? 'red' : 'orange'}
+        actionLabel={e.archived ? 'Вернуть' : 'В архив'}
+        onAction={() => upsertExercise({ ...e, archived: !e.archived })}
+      >
+      <ListItem
+        component="div"
         link
         onClick={() => nav.push({ name: 'exercise', id: e.id })}
         title={e.name}
         subtitle={e.muscles.join(', ')}
         after={last ? <span className="text-[13px]">{fmtDate(last)}</span> : undefined}
       />
+      </Swipeable>
     );
   };
 
@@ -55,7 +63,7 @@ export default function ExercisesScreen() {
         disableButton={false}
       />
       <div className="px-4 mt-3">
-        <Segmented strong>
+        <Segmented strong rounded>
           <SegmentedButton active={filter === 'active'} onClick={() => setFilter('active')}>
             Активные
           </SegmentedButton>
@@ -69,7 +77,7 @@ export default function ExercisesScreen() {
         if (!items.length) return null;
         return (
           <div key={z}>
-            <BlockTitle>{z}</BlockTitle>
+            <SectionHeader title={z} />
             <List strong inset>
               {items.map(row)}
             </List>

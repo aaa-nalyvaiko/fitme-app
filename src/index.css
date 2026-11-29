@@ -1,0 +1,18 @@
+@import 'tailwindcss';
+@import 'konsta/react/theme.css';
+@import 'framework7-icons/css/framework7-icons.css';
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+input,
+textarea,
+select {
+  font-size: 16px; /* iOS не зумит поля от 16px */
+}

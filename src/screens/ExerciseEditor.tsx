@@ -1,0 +1,104 @@
+import { useEffect, useState } from 'react';
+import { BlockTitle, Checkbox, Link, List, ListInput, ListItem, Navbar, Page, Popup, Toggle } from 'konsta/react';
+import { uid, upsertExercise } from '../model/store';
+import type { Equipment, Exercise, Zone } from '../model/types';
+import { EQUIPMENT, MUSCLES } from '../data/exercises';
+
+const empty = (): Exercise => ({
+  id: uid(), name: '', zone: 'Верх', muscles: [], equipment: 'Гантели', twoDumbbells: false,
+  repMin: 10, repMax: 12, step: 2.5, technique: '', archived: false,
+});
+
+type Ev = React.ChangeEvent<HTMLInputElement>;
+const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')));
+
+export default function ExerciseEditor({
+  opened, onClose, exercise,
+}: {
+  opened: boolean;
+  onClose: () => void;
+  exercise?: Exercise;
+}) {
+  const [e, setE] = useState<Exercise>(exercise ?? empty());
+  useEffect(() => {
+    if (opened) setE(exercise ?? empty());
+  }, [opened, exercise]);
+  const set = (p: Partial<Exercise>) => setE((x) => ({ ...x, ...p }));
+  const valid = e.name.trim().length > 0;
+
+  return (
+    <Popup opened={opened} onBackdropClick={onClose}>
+      <Page className="pb-10">
+        <Navbar
+          title={exercise ? 'Изменить' : 'Новое упражнение'}
+          left={<Link onClick={onClose}>Отмена</Link>}
+          right={
+            <Link
+              className={valid ? '' : 'opacity-40 pointer-events-none'}
+              onClick={() => {
+                upsertExercise({ ...e, name: e.name.trim() });
+                onClose();
+              }}
+            >
+              <b>Сохранить</b>
+            </Link>
+          }
+        />
+        <List strong inset>
+          <ListInput label="Название" type="text" value={e.name} placeholder="Например, жим гантелей" onChange={(x: Ev) => set({ name: x.target.value })} />
+          <ListInput label="Зона" type="select" dropdown value={e.zone} onChange={(x: Ev) => set({ zone: x.target.value as Zone })}>
+            {['Верх', 'Низ', 'Пресс'].map((z) => (
+              <option key={z} value={z}>{z}</option>
+            ))}
+          </ListInput>
+          <ListInput label="Оборудование" type="select" dropdown value={e.equipment} onChange={(x: Ev) => set({ equipment: x.target.value as Equipment })}>
+            {EQUIPMENT.map((z) => (
+              <option key={z} value={z}>{z}</option>
+            ))}
+          </ListInput>
+          <ListItem
+            title="Две гантели"
+            footer="Вводишь вес одной, в расчётах удваивается"
+            after={<Toggle checked={e.twoDumbbells} onChange={() => set({ twoDumbbells: !e.twoDumbbells })} />}
+          />
+        </List>
+
+        <BlockTitle>Прогрессия</BlockTitle>
+        <List strong inset>
+          <ListInput label="Повторы: от" type="text" inputMode="numeric" value={e.repMin ?? ''} onChange={(x: Ev) => set({ repMin: num(x.target.value) })} />
+          <ListInput label="Повторы: до" type="text" inputMode="numeric" value={e.repMax ?? ''} onChange={(x: Ev) => set({ repMax: num(x.target.value) })} />
+          <ListInput label="Шаг веса, кг" type="text" inputMode="decimal" value={e.step ?? ''} onChange={(x: Ev) => set({ step: num(x.target.value) })} />
+        </List>
+
+        <BlockTitle>Группы мышц</BlockTitle>
+        <List strong inset>
+          {MUSCLES.map((m) => (
+            <ListItem
+              key={m}
+              label
+              title={m}
+              media={
+                <Checkbox
+                  component="div"
+                  checked={e.muscles.includes(m)}
+                  onChange={() => set({ muscles: e.muscles.includes(m) ? e.muscles.filter((x) => x !== m) : [...e.muscles, m] })}
+                />
+              }
+            />
+          ))}
+        </List>
+
+        <BlockTitle>Техника</BlockTitle>
+        <List strong inset>
+          <ListInput type="textarea" placeholder="Заметки по технике" value={e.technique} inputClassName="!h-24 resize-none" onChange={(x: Ev) => set({ technique: x.target.value })} />
+        </List>
+
+        {exercise && (
+          <List strong inset>
+            <ListItem title="В архиве" footer="Скрыто из выбора, история сохраняется" after={<Toggle checked={e.archived} onChange={() => set({ archived: !e.archived })} />} />
+          </List>
+        )}
+      </Page>
+    </Popup>
+  );
+}

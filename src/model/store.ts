@@ -1,0 +1,125 @@
+import { useSyncExternalStore } from 'react';
+import { SEED_EXERCISES } from '../data/exercises';
+import type { AppData, Exercise, Workout } from './types';
+
+const KEY = 'fitme.v1';
+
+export const uid = () =>
+  (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+
+function load(): AppData {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const d = JSON.parse(raw) as AppData;
+      if (d.schemaVersion === 1) return d;
+    }
+  } catch {
+    /* пустое хранилище или приватный режим */
+  }
+  return { schemaVersion: 1, exercises: SEED_EXERCISES, workouts: [] };
+}
+
+let state: AppData = load();
+const listeners = new Set<() => void>();
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    /* переполнение / запрет — данные останутся до перезагрузки */
+  }
+}
+
+export function setState(fn: (d: AppData) => AppData) {
+  state = fn(state);
+  persist();
+  listeners.forEach((l) => l());
+}
+
+export function getState() {
+  return state;
+}
+
+export function useStore<T>(sel: (d: AppData) => T): T {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => sel(state),
+  );
+}
+
+// ── Действия
+
+export function upsertWorkout(w: Workout) {
+  setState((d) => {
+    const i = d.workouts.findIndex((x) => x.id === w.id);
+    const workouts = [...d.workouts];
+    if (i >= 0) workouts[i] = w;
+    else workouts.push(w);
+    return { ...d, workouts };
+  });
+}
+
+export function deleteWorkout(id: string) {
+  setState((d) => ({ ...d, workouts: d.workouts.filter((w) => w.id !== id) }));
+}
+
+export function upsertExercise(e: Exercise) {
+  setState((d) => {
+    const i = d.exercises.findIndex((x) => x.id === e.id);
+    const exercises = [...d.exercises];
+    if (i >= 0) exercises[i] = e;
+    else exercises.push(e);
+    return { ...d, exercises };
+  });
+}
+
+export function exportJSON(): string {
+  return JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 1);
+}
+
+/**
+ * Импорт: полный бэкап (exercises + workouts) или файл только с тренировками (история из Notion).
+ * Тренировки сливаются по id, существующие с тем же id перезаписываются.
+ */
+export function importJSON(text: string): { workouts: number; exercises: number } {
+  const d = JSON.parse(text);
+  if (d.schemaVersion !== 1 || !Array.isArray(d.workouts)) throw new Error('Неизвестный формат файла');
+  const ws = d.workouts as Workout[];
+  const exs = Array.isArray(d.exercises) ? (d.exercises as Exercise[]) : [];
+  setState((s) => {
+    const wMap = new Map(s.workouts.map((w) => [w.id, w]));
+    ws.forEach((w) => wMap.set(w.id, w));
+    const eMap = new Map(s.exercises.map((e) => [e.id, e]));
+    exs.forEach((e) => eMap.set(e.id, e));
+    return { ...s, workouts: [...wMap.values()], exercises: [...eMap.values()] };
+  });
+  return { workouts: ws.length, exercises: exs.length };
+}
+
+export function resetAll() {
+  setState(() => ({ schemaVersion: 1, exercises: SEED_EXERCISES, workouts: [] }));
+}
+
+/** Просим браузер не вычищать данные (iOS делает это для неустановленных сайтов) */
+export async function requestPersist(): Promise<boolean> {
+  try {
+    return (await navigator.storage?.persist?.()) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+export const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+export const fmtDate = (iso: string) => {
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]}`;
+};

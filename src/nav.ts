@@ -1,0 +1,22 @@
+import { createContext, useContext } from 'react';
+
+export type Tab = 'workouts' | 'exercises' | 'data';
+
+export type Route =
+  | { name: 'workouts' }
+  | { name: 'workout'; id: string }
+  | { name: 'summary'; id: string }
+  | { name: 'exercises' }
+  | { name: 'exercise'; id: string }
+  | { name: 'data' };
+
+export interface Nav {
+  push: (r: Route) => void;
+  replace: (r: Route) => void;
+  back: () => void;
+  reset: () => void;
+  route: Route;
+}
+
+export const NavContext = createContext<Nav>(null as unknown as Nav);
+export const useNav = () => useContext(NavContext);

@@ -1,0 +1,94 @@
+import { useState } from 'react';
+import { BlockTitle, Link, List, ListItem, Navbar, Page, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
+import { fmtDate, useStore } from '../model/store';
+import { useNav } from '../nav';
+import type { Exercise, Workout } from '../model/types';
+import { Icon } from '../ui/common';
+import ExerciseEditor from './ExerciseEditor';
+import { workingSets } from '../logic/progress';
+
+export function lastDone(workouts: Workout[], id: string): string | null {
+  let best: string | null = null;
+  for (const w of workouts)
+    if (w.entries.some((e) => e.exerciseId === id && workingSets(e).length) && (!best || w.date > best)) best = w.date;
+  return best;
+}
+
+export default function ExercisesScreen() {
+  const nav = useNav();
+  const exercises = useStore((d) => d.exercises);
+  const workouts = useStore((d) => d.workouts);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'active' | 'archive'>('active');
+  const [creating, setCreating] = useState(false);
+
+  const list = exercises
+    .filter((e) => (filter === 'archive' ? e.archived : !e.archived))
+    .filter((e) => !q || (e.name + ' ' + e.muscles.join(' ')).toLowerCase().includes(q.toLowerCase()));
+  const zones = ['Верх', 'Низ', 'Пресс'] as const;
+
+  const row = (e: Exercise) => {
+    const last = lastDone(workouts, e.id);
+    return (
+      <ListItem
+        key={e.id}
+        link
+        onClick={() => nav.push({ name: 'exercise', id: e.id })}
+        title={e.name}
+        subtitle={e.muscles.join(', ')}
+        after={last ? <span className="text-[13px]">{fmtDate(last)}</span> : undefined}
+      />
+    );
+  };
+
+  return (
+    <Page className="pb-32">
+      <Navbar
+        large
+        transparent
+        centerTitle
+        title="Упражнения"
+        right={
+          <Link aria-label="Новое упражнение" onClick={() => setCreating(true)}>
+            <Icon name="plus" className="!text-[22px]" />
+          </Link>
+        }
+      />
+      <Searchbar
+        value={q}
+        placeholder="Поиск"
+        onInput={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)}
+        onClear={() => setQ('')}
+        disableButton={false}
+      />
+      <div className="px-4 mt-3">
+        <Segmented strong>
+          <SegmentedButton active={filter === 'active'} onClick={() => setFilter('active')}>
+            Активные
+          </SegmentedButton>
+          <SegmentedButton active={filter === 'archive'} onClick={() => setFilter('archive')}>
+            Архив
+          </SegmentedButton>
+        </Segmented>
+      </div>
+      {zones.map((z) => {
+        const items = list.filter((e) => e.zone === z).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+        if (!items.length) return null;
+        return (
+          <div key={z}>
+            <BlockTitle>{z}</BlockTitle>
+            <List strong inset>
+              {items.map(row)}
+            </List>
+          </div>
+        );
+      })}
+      {!list.length && (
+        <List strong inset>
+          <ListItem title="Ничего не найдено" />
+        </List>
+      )}
+      <ExerciseEditor opened={creating} onClose={() => setCreating(false)} />
+    </Page>
+  );
+}

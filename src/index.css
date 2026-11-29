@@ -99,3 +99,12 @@ html.dark .k-popup .k-navbar {
 .k-page > .k-block + .k-block {
   margin-top: 16px;
 }
+
+/* подписи под карточками: у Konsta отрицательный отступ рассчитан на margin списка — у нас его нет */
+.k-block-footer {
+  margin-top: 8px !important;
+  margin-bottom: 8px !important;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+  line-height: 1.35;
+}

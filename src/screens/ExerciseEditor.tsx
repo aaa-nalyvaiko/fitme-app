@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Checkbox, List, ListInput, ListItem, Navbar, Page, Popup, Toggle } from 'konsta/react';
+import { Checkbox, List, ListInput, ListItem, Navbar, Page, Popup } from 'konsta/react';
 import { uid, upsertExercise } from '../model/store';
 import type { Equipment, Exercise, Zone } from '../model/types';
 import { EQUIPMENT, MUSCLES } from '../data/exercises';
-import { NavIconButton, SectionHeader } from '../ui/ios';
+import { IOSSwitch, NavIconButton, SectionHeader } from '../ui/ios';
 
 const empty = (): Exercise => ({
   id: uid(), name: '', zone: 'Верх', muscles: [], equipment: 'Гантели', twoDumbbells: false,
@@ -60,7 +60,7 @@ export default function ExerciseEditor({
           <ListItem
             title="Две гантели"
             footer="Вводишь вес одной, в расчётах удваивается"
-            after={<Toggle checked={e.twoDumbbells} onChange={() => set({ twoDumbbells: !e.twoDumbbells })} />}
+            after={<IOSSwitch label="Две гантели" checked={e.twoDumbbells} onChange={(v) => set({ twoDumbbells: v })} />}
           />
         </List>
 
@@ -97,7 +97,7 @@ export default function ExerciseEditor({
 
         {exercise && (
           <List strong inset>
-            <ListItem title="В архиве" footer="Скрыто из выбора, история сохраняется" after={<Toggle checked={e.archived} onChange={() => set({ archived: !e.archived })} />} />
+            <ListItem title="В архиве" footer="Скрыто из выбора, история сохраняется" after={<IOSSwitch label="В архиве" checked={e.archived} onChange={(v) => set({ archived: v })} />} />
           </List>
         )}
       </Page>

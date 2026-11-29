@@ -91,7 +91,7 @@ export default function SummaryScreen({ id }: { id: string }) {
       </List>
       <BlockFooter>Нажми ⓘ, чтобы увидеть, откуда цифры и как получен вердикт.</BlockFooter>
 
-      <Block inset>
+      <Block inset className="!mt-6">
         <Button large rounded onClick={nav.reset}>
           Готово
         </Button>

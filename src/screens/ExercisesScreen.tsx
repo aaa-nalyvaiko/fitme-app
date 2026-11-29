@@ -44,9 +44,6 @@ export default function ExercisesScreen() {
   return (
     <Page className="pb-32">
       <Navbar
-        large
-        transparent
-        centerTitle
         title="Упражнения"
         right={
           <Link aria-label="Новое упражнение" onClick={() => setCreating(true)}>

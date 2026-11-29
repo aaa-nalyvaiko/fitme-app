@@ -65,7 +65,7 @@ export default function DataScreen() {
 
   return (
     <Page className="pb-32">
-      <Navbar large transparent centerTitle title="Данные" />
+      <Navbar title="Данные" />
 
       <BlockTitle>Метрики</BlockTitle>
       <List strong inset>

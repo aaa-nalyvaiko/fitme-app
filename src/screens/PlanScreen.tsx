@@ -3,13 +3,13 @@ import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, BlockTitle, Button, Dialog, DialogButton,
   List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Stepper,
 } from 'konsta/react';
-import { buildEntry, deleteWorkout, fmtDate, uid, upsertWorkout, useStore } from '../model/store';
+import { buildEntry, deleteWorkout, fmtDate, isActive, today, uid, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
-import { findPrevious, summaryLabel } from '../logic/progress';
+import { findPrevious, isRepsBased, recommend, summaryLabel } from '../logic/progress';
 import { startWorkout } from '../logic/session';
 import type { Exercise, Workout } from '../model/types';
 import ExercisePicker from '../ui/ExercisePicker';
-import { Icon, Muted } from '../ui/common';
+import { Icon, Muted, NumInput } from '../ui/common';
 
 /** Создание тренировки: упражнения, число подходов, порядок. Ввод цифр — уже в процессе. */
 export default function PlanScreen({ id }: { id: string }) {
@@ -20,6 +20,8 @@ export default function PlanScreen({ id }: { id: string }) {
   const [picker, setPicker] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const otherActive = workouts.some((w) => w.id !== id && isActive(w));
 
   if (!workout) return null;
   const save = (w: Workout) => upsertWorkout(w);
@@ -69,15 +71,23 @@ export default function PlanScreen({ id }: { id: string }) {
   };
 
   const start = () => {
-    save(startWorkout(workout));
+    if (otherActive) return setBusy(true);
+    save(startWorkout({ ...workout, date: today() }));
     nav.replace({ name: 'session', id: workout.id });
   };
+
+  /** Вес на сегодня — для всех рабочих подходов */
+  const setWeight = (entryId: string, v: number | null) =>
+    save({
+      ...workout,
+      entries: workout.entries.map((e) => (e.id !== entryId ? e : { ...e, sets: e.sets.map((s) => (s.warmup ? s : { ...s, weight: v })) })),
+    });
 
   return (
     <Page className="pb-40">
       <Navbar
-        title="Новая тренировка"
-        subtitle={`${workout.title} · ${fmtDate(workout.date)}`}
+        title={`Черновик · ${workout.title}`}
+        subtitle={fmtDate(workout.date)}
         left={<NavbarBackLink text="Тренировки" onClick={nav.back} />}
       />
 
@@ -89,6 +99,9 @@ export default function PlanScreen({ id }: { id: string }) {
             if (!ex) return null;
             const prev = findPrevious(workouts, ex.id, workout);
             const work = entry.sets.filter((s) => !s.warmup).length;
+            const workSets = entry.sets.filter((s) => !s.warmup);
+            const workFirst = workSets[0];
+            const mixed = new Set(workSets.map((s) => s.weight)).size > 1;
             const warm = entry.sets.some((s) => s.warmup);
             return (
               <ListItem
@@ -105,6 +118,22 @@ export default function PlanScreen({ id }: { id: string }) {
                     <div className="text-[13px]">
                       {prev ? `Прошлый раз, ${fmtDate(prev.workout.date)}: ${summaryLabel(prev.entry, ex)}` : 'Первый раз'}
                     </div>
+                    {(() => {
+                      const rec = prev ? prev.entry.recommendation ?? recommend(prev.entry, ex) : null;
+                      if (!rec) return null;
+                      const canApply = rec.weight != null && (rec.kind === 'increase' || rec.kind === 'decrease');
+                      return (
+                        <div className={`text-[13px] flex items-center gap-2 ${rec.kind === 'increase' ? 'text-green-700 dark:text-green-400' : rec.kind === 'decrease' ? 'text-orange-600 dark:text-orange-400' : ''}`}>
+                          <Icon name={rec.kind === 'increase' ? 'arrow_up_circle_fill' : rec.kind === 'decrease' ? 'arrow_down_circle_fill' : 'equal_circle_fill'} className="!text-[15px]" />
+                          <span className="flex-1">Сигнал: {rec.text}</span>
+                          {canApply && workFirst?.weight !== rec.weight && (
+                            <button className="text-primary font-semibold" onClick={() => setWeight(entry.id, rec.weight!)}>
+                              Применить
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div className="flex items-center gap-3">
                       <Stepper
                         small
@@ -115,9 +144,24 @@ export default function PlanScreen({ id }: { id: string }) {
                       />
                       <span className="text-[14px] text-black dark:text-white">
                         {work} {work === 1 ? 'подход' : work < 5 ? 'подхода' : 'подходов'}
-                        {warm ? ' + разминка' : ''}
+                        {warm ? ' + разм.' : ''}
                       </span>
+                      {!isRepsBased(ex) && (
+                        <div className="ml-auto w-[92px]">
+                          <NumInput
+                            label="Вес на сегодня"
+                            value={workFirst?.weight ?? null}
+                            placeholder="кг"
+                            onChange={(v) => setWeight(entry.id, v)}
+                          />
+                        </div>
+                      )}
                     </div>
+                    {!isRepsBased(ex) && (
+                      <div className="text-[12px] text-right -mt-1">
+                        вес{ex.twoDumbbells ? ' одной гантели' : ''}, кг{mixed ? ' · был разный по подходам' : ''}
+                      </div>
+                    )}
                   </div>
                 }
               />
@@ -173,6 +217,13 @@ export default function PlanScreen({ id }: { id: string }) {
         </ActionsGroup>
       </Actions>
 
+      <Dialog
+        opened={busy}
+        onBackdropClick={() => setBusy(false)}
+        title="Уже идёт тренировка"
+        content="Заверши текущую тренировку, потом запускай эту."
+        buttons={<DialogButton onClick={() => setBusy(false)}>OK</DialogButton>}
+      />
       <Dialog
         opened={confirmDelete}
         onBackdropClick={() => setConfirmDelete(false)}

@@ -179,7 +179,7 @@ export default function WorkoutsScreen() {
         buttons={
           <>
             <DialogButton onClick={() => setToDelete(null)}>Отмена</DialogButton>
-            <DialogButton strong className="!text-red-500" onClick={() => { if (toDelete) deleteWorkout(toDelete.id); setToDelete(null); }}>Удалить</DialogButton>
+            <DialogButton strong className="!bg-red-500 !text-white" onClick={() => { if (toDelete) deleteWorkout(toDelete.id); setToDelete(null); }}>Удалить</DialogButton>
           </>
         }
       />

@@ -6,12 +6,12 @@ import { Icon } from './common';
 export function NavIconButton({
   kind, label, onClick, disabled,
 }: {
-  kind: 'check' | 'close' | 'plus' | 'edit';
+  kind: 'check' | 'close' | 'plus' | 'edit' | 'list';
   label: string;
   onClick: () => void;
   disabled?: boolean;
 }) {
-  const icon = { check: 'checkmark_alt', close: 'xmark', plus: 'plus', edit: 'pencil' }[kind];
+  const icon = { check: 'checkmark_alt', close: 'xmark', plus: 'plus', edit: 'pencil', list: 'list_bullet' }[kind];
   const filled = kind === 'check';
   return (
     <button

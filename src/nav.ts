@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export type Tab = 'workouts' | 'exercises' | 'data';
+export type Tab = 'workouts' | 'stats' | 'data';
 
 export type Route =
   | { name: 'workouts' }
@@ -9,6 +9,7 @@ export type Route =
   | { name: 'session'; id: string }
   | { name: 'summary'; id: string }
   | { name: 'exercises' }
+  | { name: 'stats' }
   | { name: 'exercise'; id: string }
   | { name: 'data' };
 

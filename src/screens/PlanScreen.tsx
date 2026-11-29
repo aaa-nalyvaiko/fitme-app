@@ -184,7 +184,7 @@ export default function PlanScreen({ id }: { id: string }) {
         </Block>
       )}
 
-      <div className="px-4">
+      <div className={`px-4 ${workout.entries.length ? '' : 'mt-3'}`}>
         <Button large rounded tonal onClick={() => setPicker(true)}>
           <Icon name="plus" className="!text-[18px] mr-1.5" />
           Добавить упражнение

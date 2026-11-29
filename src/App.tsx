@@ -10,6 +10,7 @@ import SummaryScreen from './screens/SummaryScreen';
 import ExercisesScreen from './screens/ExercisesScreen';
 import ExerciseScreen from './screens/ExerciseScreen';
 import DataScreen from './screens/DataScreen';
+import StatsScreen from './screens/StatsScreen';
 import { requestPersist } from './model/store';
 
 function useDarkMode() {
@@ -29,7 +30,7 @@ function useDarkMode() {
 
 const TABS: { id: Tab; label: string; icon: string; iconActive: string }[] = [
   { id: 'workouts', label: 'Тренировки', icon: 'flame', iconActive: 'flame_fill' },
-  { id: 'exercises', label: 'Упражнения', icon: 'list_bullet', iconActive: 'list_bullet' },
+  { id: 'stats', label: 'Статистика', icon: 'chart_bar', iconActive: 'chart_bar_fill' },
   { id: 'data', label: 'Данные', icon: 'tray_full', iconActive: 'tray_full_fill' },
 ];
 
@@ -38,7 +39,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('workouts');
   const [stacks, setStacks] = useState<Record<Tab, Route[]>>({
     workouts: [{ name: 'workouts' }],
-    exercises: [{ name: 'exercises' }],
+    stats: [{ name: 'stats' }],
     data: [{ name: 'data' }],
   });
 
@@ -70,6 +71,7 @@ export default function App() {
           {route.name === 'summary' && <SummaryScreen id={route.id} />}
           {route.name === 'exercises' && <ExercisesScreen />}
           {route.name === 'exercise' && <ExerciseScreen id={route.id} />}
+          {route.name === 'stats' && <StatsScreen />}
           {route.name === 'data' && <DataScreen />}
         </div>
         {isRoot && <TabBar tabs={TABS} active={tab} onChange={setTab} />}

@@ -238,7 +238,7 @@ export default function PlanScreen({ id }: { id: string }) {
         buttons={
           <>
             <DialogButton onClick={() => setConfirmDelete(false)}>Отмена</DialogButton>
-            <DialogButton strong className="!text-red-500" onClick={() => { deleteWorkout(workout.id); nav.back(); }}>Удалить</DialogButton>
+            <DialogButton strong className="!bg-red-500 !text-white" onClick={() => { deleteWorkout(workout.id); nav.back(); }}>Удалить</DialogButton>
           </>
         }
       />

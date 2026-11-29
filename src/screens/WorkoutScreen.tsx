@@ -234,7 +234,7 @@ export default function WorkoutScreen({ id }: { id: string }) {
             <DialogButton onClick={() => setConfirmDelete(false)}>Отмена</DialogButton>
             <DialogButton
               strong
-              className="!text-red-500"
+              className="!bg-red-500 !text-white"
               onClick={() => {
                 deleteWorkout(workout.id);
                 nav.back();

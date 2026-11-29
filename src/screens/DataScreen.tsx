@@ -100,7 +100,7 @@ export default function DataScreen() {
         buttons={
           <>
             <DialogButton onClick={() => setConfirmReset(false)}>Отмена</DialogButton>
-            <DialogButton strong className="!text-red-500" onClick={() => { resetAll(); setConfirmReset(false); flash('Данные стёрты'); }}>
+            <DialogButton strong className="!bg-red-500 !text-white" onClick={() => { resetAll(); setConfirmReset(false); flash('Данные стёрты'); }}>
               Стереть
             </DialogButton>
           </>

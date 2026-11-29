@@ -33,8 +33,8 @@ export function NavIconButton({
 /** Заголовок секции с действием справа на одной линии */
 export function SectionHeader({ title, action }: { title: string; action?: { label: string; onClick: () => void } }) {
   return (
-    <div className="flex items-center justify-between px-4 mt-7 mb-2">
-      <h2 className="text-[20px] font-bold">{title}</h2>
+    <div className="section-header flex items-center justify-between px-4 mt-6 mb-2 min-h-7">
+      <h2 className="text-[20px] font-bold leading-tight">{title}</h2>
       {action && (
         <button onClick={action.onClick} className="text-primary text-[17px] flex items-center gap-1 active:opacity-60">
           <Icon name="plus" className="!text-[16px]" />

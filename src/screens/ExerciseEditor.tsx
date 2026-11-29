@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BlockTitle, Checkbox, List, ListInput, ListItem, Navbar, Page, Popup, Toggle } from 'konsta/react';
+import { Checkbox, List, ListInput, ListItem, Navbar, Page, Popup, Toggle } from 'konsta/react';
 import { uid, upsertExercise } from '../model/store';
 import type { Equipment, Exercise, Zone } from '../model/types';
 import { EQUIPMENT, MUSCLES } from '../data/exercises';
-import { NavIconButton } from '../ui/ios';
+import { NavIconButton, SectionHeader } from '../ui/ios';
 
 const empty = (): Exercise => ({
   id: uid(), name: '', zone: 'Верх', muscles: [], equipment: 'Гантели', twoDumbbells: false,
@@ -64,7 +64,7 @@ export default function ExerciseEditor({
           />
         </List>
 
-        <BlockTitle>Прогрессия</BlockTitle>
+        <SectionHeader title="Прогрессия" />
         <List strong inset>
           <ListInput label="Повторы: от" type="text" inputMode="numeric" value={e.repMin ?? ''} onChange={(x: Ev) => set({ repMin: num(x.target.value) })} />
           <ListInput label="Повторы: до" type="text" inputMode="numeric" value={e.repMax ?? ''} onChange={(x: Ev) => set({ repMax: num(x.target.value) })} />
@@ -72,7 +72,7 @@ export default function ExerciseEditor({
           <ListInput label="Отдых между подходами, сек" type="text" inputMode="numeric" placeholder="90" value={e.restSec ?? ''} onChange={(x: Ev) => set({ restSec: num(x.target.value) ?? undefined })} />
         </List>
 
-        <BlockTitle>Группы мышц</BlockTitle>
+        <SectionHeader title="Группы мышц" />
         <List strong inset>
           {MUSCLES.map((m) => (
             <ListItem
@@ -90,7 +90,7 @@ export default function ExerciseEditor({
           ))}
         </List>
 
-        <BlockTitle>Техника</BlockTitle>
+        <SectionHeader title="Техника" />
         <List strong inset>
           <ListInput type="textarea" placeholder="Заметки по технике" value={e.technique} inputClassName="!h-24 resize-none" onChange={(x: Ev) => set({ technique: x.target.value })} />
         </List>

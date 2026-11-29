@@ -2,13 +2,14 @@ import { useState } from 'react';
 import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, Dialog, DialogButton, List, ListItem, Navbar, Page,
 } from 'konsta/react';
-import { fmtDate, getState, isActive, isPlanned, today, uid, upsertWorkout, useStore } from '../model/store';
+import { deleteWorkout, fmtDate, getState, isActive, isPlanned, today, uid, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { compare } from '../logic/progress';
 import { startWorkout } from '../logic/session';
 import type { Workout } from '../model/types';
 import { Icon, Muted } from '../ui/common';
 import { SectionHeader } from '../ui/ios';
+import Swipeable from '../ui/Swipeable';
 import Calendar, { typeColor } from '../ui/Calendar';
 
 const byDateDesc = (a: Workout, b: Workout) =>
@@ -44,6 +45,7 @@ export default function WorkoutsScreen() {
   const exercises = useStore((d) => d.exercises);
   const [chooser, setChooser] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [toDelete, setToDelete] = useState<Workout | null>(null);
 
   const t = today();
   const active = workouts.filter(isActive).sort(byDateDesc)[0];
@@ -102,8 +104,9 @@ export default function WorkoutsScreen() {
       {drafts.length ? (
         <List strong inset>
           {drafts.map((d) => (
+            <Swipeable key={d.id} onAction={() => deleteWorkout(d.id)}>
             <ListItem
-              key={d.id}
+              component="div"
               link
               onClick={() => nav.push({ name: 'plan', id: d.id })}
               media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(d.title)}`} />}
@@ -111,6 +114,7 @@ export default function WorkoutsScreen() {
               subtitle={d.entries.length ? d.entries.map((e) => exName(e.exerciseId)).join(', ') : 'пусто'}
               after={<span className={d.date === t ? 'text-primary font-semibold' : ''}>{dayLabel(d.date)}</span>}
             />
+            </Swipeable>
           ))}
         </List>
       ) : (
@@ -130,8 +134,9 @@ export default function WorkoutsScreen() {
             dayWorkouts.map((w) => {
               const c = verdictCounts(w, workouts);
               return (
+                <Swipeable key={w.id} onAction={() => setToDelete(w)}>
                 <ListItem
-                  key={w.id}
+                  component="div"
                   link
                   onClick={() => nav.push({ name: 'workout', id: w.id })}
                   media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(w.title)}`} />}
@@ -145,6 +150,7 @@ export default function WorkoutsScreen() {
                     </span>
                   }
                 />
+                </Swipeable>
               );
             })
           ) : (
@@ -165,6 +171,18 @@ export default function WorkoutsScreen() {
         </ActionsGroup>
       </Actions>
 
+      <Dialog
+        opened={!!toDelete}
+        onBackdropClick={() => setToDelete(null)}
+        title="Удалить тренировку?"
+        content={toDelete ? `${toDelete.title}, ${fmtDate(toDelete.date)}. Восстановить можно только из экспорта.` : ''}
+        buttons={
+          <>
+            <DialogButton onClick={() => setToDelete(null)}>Отмена</DialogButton>
+            <DialogButton strong className="!text-red-500" onClick={() => { if (toDelete) deleteWorkout(toDelete.id); setToDelete(null); }}>Удалить</DialogButton>
+          </>
+        }
+      />
       <Dialog
         opened={busy}
         onBackdropClick={() => setBusy(false)}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockTitle, Button, Dialog, DialogButton, Link, List,
+  Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, Button, Dialog, DialogButton, Link, List,
   ListInput, ListItem, Navbar, NavbarBackLink, Page,
 } from 'konsta/react';
 import { buildEntry, deleteWorkout, finishWorkout, fmtDate, uid, upsertWorkout, useStore } from '../model/store';
@@ -10,7 +10,7 @@ import { compare, findPrevious, fmt, isRepsBased, load, summaryLabel } from '../
 import { VerdictBadge } from '../ui/common';
 import type { Exercise, Workout, WorkoutEntry, WorkoutSet } from '../model/types';
 import { Icon, Muted, NumInput } from '../ui/common';
-import { NavIconButton } from '../ui/ios';
+import { NavIconButton, SectionHeader } from '../ui/ios';
 
 export default function WorkoutScreen({ id }: { id: string }) {
   const nav = useNav();
@@ -78,7 +78,7 @@ export default function WorkoutScreen({ id }: { id: string }) {
           ) : editing ? (
             <NavIconButton kind="check" label="Готово" onClick={() => setEditing(false)} />
           ) : (
-            <Link onClick={() => setEditing(true)}>Изм.</Link>
+            <NavIconButton kind="edit" label="Изменить тренировку" onClick={() => setEditing(true)} />
           )
         }
       />
@@ -141,7 +141,7 @@ export default function WorkoutScreen({ id }: { id: string }) {
         </Button>
       </Block>
 
-      <BlockTitle>Параметры</BlockTitle>
+      <SectionHeader title="Параметры" />
       <List strong inset>
         <ListInput
           label="Дата"

@@ -64,8 +64,9 @@ html.dark .k-navbar {
   background: rgb(0 0 0 / 0.9);
   box-shadow: 0 0.5px 0 rgb(255 255 255 / 0.15);
 }
-/* отступ контента от нижней границы хедера */
+/* отступы: кнопки не прилипают к нижней границе хедера, контент — к самому хедеру */
 .k-navbar {
+  padding-bottom: 10px;
   margin-bottom: 12px;
 }
 /* внутри всплывающих окон фон окна */
@@ -78,4 +79,23 @@ html.dark .k-popup .k-navbar {
 /* тосты над таббаром */
 .k-toast {
   bottom: calc(env(safe-area-inset-bottom) + 92px) !important;
+}
+
+/* единый ритм секций: заголовок → карточка без двойного отступа */
+.section-header + .k-list,
+.section-header + .k-block,
+.section-header + section,
+.section-header + div > .k-list:first-child {
+  margin-top: 0 !important;
+}
+.k-page > .k-list,
+.k-page > .k-block {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.k-page > .k-list + .k-list,
+.k-page > .k-list + .k-block,
+.k-page > .k-block + .k-list,
+.k-page > .k-block + .k-block {
+  margin-top: 16px;
 }

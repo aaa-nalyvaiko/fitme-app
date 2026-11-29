@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { BlockFooter, BlockTitle, Dialog, DialogButton, List, ListItem, Navbar, Page, Toast } from 'konsta/react';
+import { BlockFooter, Dialog, DialogButton, List, ListItem, Navbar, Page, Toast } from 'konsta/react';
 import { exportJSON, importJSON, resetAll, today, useStore } from '../model/store';
 import { followedIncrease } from '../logic/progress';
 import type { Workout } from '../model/types';
 import { Icon } from '../ui/common';
+import { SectionHeader } from '../ui/ios';
 
 /** Метрики гипотез из описания проекта. Считаются только по тренировкам, внесённым в приложении. */
 function useHypothesisMetrics(workouts: Workout[]) {
@@ -67,7 +68,7 @@ export default function DataScreen() {
     <Page className="pb-32">
       <Navbar title="Данные" />
 
-      <BlockTitle>Метрики</BlockTitle>
+      <SectionHeader title="Метрики" />
       <List strong inset>
         <ListItem title="Тренировок в приложении" after={String(m.ownWorkouts)} />
         <ListItem title="Подходы одним тапом" footer="Отмечены галочкой без правки предзаполненных цифр" after={`${pct(m.oneTap, m.sets)} из ${m.sets}`} />
@@ -75,7 +76,7 @@ export default function DataScreen() {
       </List>
       <BlockFooter>Считаются только тренировки, внесённые в приложении: импорт из Notion в метрики не попадает.</BlockFooter>
 
-      <BlockTitle>Хранение</BlockTitle>
+      <SectionHeader title="Хранение" />
       <List strong inset>
         <ListItem title="Всего тренировок" after={String(workouts.length)} />
         <ListItem title="Упражнений в справочнике" after={String(exercises.length)} />

@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Block, BlockFooter, BlockTitle, Button, List, ListItem, Navbar, NavbarBackLink, Page, Sheet, Toolbar } from 'konsta/react';
+import { Block, BlockFooter, Button, List, ListItem, Navbar, NavbarBackLink, Page, Sheet, Toolbar } from 'konsta/react';
 import { fmtDate, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { compare, e1rm, fmt, load, recommend, workingSets, type Comparison } from '../logic/progress';
 import type { Exercise, WorkoutEntry } from '../model/types';
 import { Icon, Muted, VERDICT, VerdictBadge } from '../ui/common';
-import { NavIconButton } from '../ui/ios';
+import { NavIconButton, SectionHeader } from '../ui/ios';
 
 const signed = (n: number, unit: string) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${fmt(Math.abs(n))}${unit}`;
 
@@ -46,7 +46,7 @@ export default function SummaryScreen({ id }: { id: string }) {
         </div>
       </Block>
 
-      <BlockTitle>Упражнения</BlockTitle>
+      <SectionHeader title="Упражнения" />
       <List strong inset>
         {rows.map(({ entry, ex, c }) => {
           const rec = entry.recommendation ?? recommend(entry, ex);

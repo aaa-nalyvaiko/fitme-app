@@ -192,3 +192,104 @@ export function summaryLabel(entry: WorkoutEntry, ex: Exercise): string {
 }
 
 export { fmt };
+
+// ── Лучший подход: основа статистики ─────────────────────────────────────────
+
+export interface BestSet {
+  /** Вес как вводится (за одну гантель). null — упражнение по повторам */
+  weight: number | null;
+  /** Фактическая нагрузка, кг — для сравнения */
+  load: number;
+  reps: number;
+  repsBased: boolean;
+}
+
+/** Лучший подход: максимальный вес и лучшие повторы на нём. Для своего веса — максимум повторов */
+export function bestSet(entry: WorkoutEntry, ex: Exercise): BestSet | null {
+  const sets = workingSets(entry);
+  if (!sets.length) return null;
+  const repsBased = isRepsBased(ex) || sets.every((s) => !s.weight);
+  if (repsBased) return { weight: null, load: 0, reps: Math.max(...sets.map((s) => s.reps ?? 0)), repsBased };
+  const top = Math.max(...sets.map((s) => load(s, ex)));
+  const atTop = sets.filter((s) => load(s, ex) === top);
+  const best = atTop.reduce((a, s) => ((s.reps ?? 0) > (a.reps ?? 0) ? s : a));
+  return { weight: best.weight, load: top, reps: best.reps ?? 0, repsBased };
+}
+
+/**
+ * Сравнение лучших подходов:
+ *  вес больше (и повторов не меньше нижней границы диапазона) → прогресс;
+ *  вес тот же: повторов больше → прогресс, столько же → стабильно, меньше → регресс;
+ *  вес меньше → регресс.
+ */
+export function compareBest(curr: BestSet, prev: BestSet, ex: Exercise): 'progress' | 'stable' | 'regress' {
+  if (curr.repsBased || prev.repsBased) {
+    return curr.reps > prev.reps ? 'progress' : curr.reps < prev.reps ? 'regress' : 'stable';
+  }
+  if (curr.load > prev.load + EPS) return ex.repMin != null && curr.reps < ex.repMin ? 'stable' : 'progress';
+  if (curr.load < prev.load - EPS) return 'regress';
+  return curr.reps > prev.reps ? 'progress' : curr.reps < prev.reps ? 'regress' : 'stable';
+}
+
+export function bestLabel(b: BestSet): string {
+  return b.repsBased ? `${b.reps} повт.` : `${fmt(b.weight ?? 0)} × ${b.reps}`;
+}
+
+const addDays = (iso: string, d: number) => {
+  const t = new Date(iso + 'T12:00:00');
+  t.setDate(t.getDate() + d);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+};
+
+export interface ExerciseTrend {
+  ex: Exercise;
+  verdict: 'progress' | 'stable' | 'regress' | 'single';
+  now: BestSet;
+  nowDate: string;
+  base: BestSet | null;
+  baseDate: string | null;
+}
+
+export interface PeriodStats {
+  from: string;
+  to: string;
+  workouts: number;
+  trends: ExerciseTrend[];
+  counts: { progress: number; stable: number; regress: number; single: number };
+}
+
+/**
+ * Статистика за период (по умолчанию 4 недели): последний лучший подход
+ * против последнего результата на дату начала периода или раньше.
+ * Если до периода упражнения не было — сравнение с первой записью в периоде.
+ */
+export function periodStats(workouts: Workout[], exercises: Exercise[], to: string, days = 28): PeriodStats {
+  const from = addDays(to, -days);
+  const done = workouts.filter((w) => w.finishedAt && w.date <= to).sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
+  const counts = { progress: 0, stable: 0, regress: 0, single: 0 };
+  const trends: ExerciseTrend[] = [];
+  for (const ex of exercises) {
+    const recs = done.flatMap((w) =>
+      w.entries.filter((e) => e.exerciseId === ex.id).map((e) => ({ w, b: bestSet(e, ex) })),
+    ).filter((r) => r.b) as { w: Workout; b: BestSet }[];
+    const inPeriod = recs.filter((r) => r.w.date > from);
+    if (!inPeriod.length) continue;
+    const last = inPeriod[inPeriod.length - 1];
+    const before = recs.filter((r) => r.w.date <= from);
+    const baseRec = before.length ? before[before.length - 1] : inPeriod.length > 1 ? inPeriod[0] : null;
+    const verdict = baseRec ? compareBest(last.b, baseRec.b, ex) : 'single';
+    counts[verdict]++;
+    trends.push({ ex, verdict, now: last.b, nowDate: last.w.date, base: baseRec?.b ?? null, baseDate: baseRec?.w.date ?? null });
+  }
+  const nWorkouts = done.filter((w) => w.date > from).length;
+  return { from, to, workouts: nWorkouts, trends, counts };
+}
+
+/** Вывод словами для экрана статистики */
+export function periodHeadline(c: PeriodStats['counts']): { kind: 'up' | 'hold' | 'down' | 'none'; text: string } {
+  const compared = c.progress + c.stable + c.regress;
+  if (!compared) return { kind: 'none', text: 'Пока мало данных' };
+  if (c.regress > c.progress && c.regress >= c.stable) return { kind: 'down', text: 'Есть просадка' };
+  if (c.progress > c.regress && c.progress >= c.stable) return { kind: 'up', text: 'Ты прогрессируешь' };
+  return { kind: 'hold', text: 'Держишь форму' };
+}

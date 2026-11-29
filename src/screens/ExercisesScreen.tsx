@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { List, ListItem, Navbar, Page, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
+import { List, ListItem, Navbar, NavbarBackLink, Page, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
 import { fmtDate, upsertExercise, useStore } from '../model/store';
 import Swipeable from '../ui/Swipeable';
 import { useNav } from '../nav';
@@ -53,6 +53,7 @@ export default function ExercisesScreen() {
     <Page className="pb-32">
       <Navbar
         title="Упражнения"
+        left={<NavbarBackLink text="Тренировки" onClick={nav.back} />}
         right={<NavIconButton kind="plus" label="Новое упражнение" onClick={() => setCreating(true)} />}
       />
       <Searchbar

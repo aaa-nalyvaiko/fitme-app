@@ -8,7 +8,7 @@ import { compare } from '../logic/progress';
 import { startWorkout } from '../logic/session';
 import type { Workout } from '../model/types';
 import { Icon, Muted } from '../ui/common';
-import { SectionHeader } from '../ui/ios';
+import { NavIconButton, SectionHeader } from '../ui/ios';
 import Swipeable from '../ui/Swipeable';
 import Calendar, { typeColor } from '../ui/Calendar';
 
@@ -75,7 +75,10 @@ export default function WorkoutsScreen() {
 
   return (
     <Page className="pb-32">
-      <Navbar title="Тренировки" />
+      <Navbar
+        title="Тренировки"
+        right={<NavIconButton kind="list" label="Упражнения" onClick={() => nav.push({ name: 'exercises' })} />}
+      />
 
       {/* ── Главный блок */}
       <div className="px-4">

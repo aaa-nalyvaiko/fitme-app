@@ -75,3 +75,51 @@ describe('recommend', () => {
     expect(recommend(entry('lat', [[25, 8], [25, 8], [25, 10]]), ex)).toMatchObject({ kind: 'decrease', weight: 20 });
   });
 });
+
+import { bestSet, compareBest, periodHeadline, periodStats } from './progress';
+
+describe('лучший подход', () => {
+  it('максимальный вес и лучшие повторы на нём', () => {
+    expect(bestSet(entry('lat', [[25, 12], [30, 8], [30, 9]]), ex)).toMatchObject({ weight: 30, reps: 9 });
+  });
+  it('разминка не считается', () => {
+    expect(bestSet(entry('lat', [[40, 5, true], [25, 10]]), ex)).toMatchObject({ weight: 25, reps: 10 });
+  });
+  it('две гантели: вес за гантель, нагрузка удвоена', () => {
+    expect(bestSet(entry('raise', [[5, 10]]), db)).toMatchObject({ weight: 5, load: 10 });
+  });
+  it('свой вес — максимум повторов', () => {
+    expect(bestSet(entry('push', [[null, 7], [null, 9]]), bw)).toMatchObject({ reps: 9, repsBased: true });
+  });
+});
+
+describe('сравнение лучших подходов', () => {
+  const b = (e: WorkoutEntry, x = ex) => bestSet(e, x)!;
+  it('больше вес → прогресс', () => expect(compareBest(b(entry('lat', [[30, 10]])), b(entry('lat', [[25, 12]])), ex)).toBe('progress'));
+  it('тот же вес, больше повторов → прогресс', () => expect(compareBest(b(entry('lat', [[25, 12]])), b(entry('lat', [[25, 10]])), ex)).toBe('progress'));
+  it('то же самое → стабильно', () => expect(compareBest(b(entry('lat', [[25, 10]])), b(entry('lat', [[25, 10]])), ex)).toBe('stable'));
+  it('меньше вес → регресс', () => expect(compareBest(b(entry('lat', [[20, 15]])), b(entry('lat', [[25, 10]])), ex)).toBe('regress'));
+  it('больше вес, но ниже диапазона → стабильно', () => expect(compareBest(b(entry('lat', [[35, 5]])), b(entry('lat', [[25, 12]])), ex)).toBe('stable'));
+  it('лишний подход не делает прогресс', () =>
+    expect(compareBest(b(entry('lat', [[25, 10], [25, 10], [25, 10], [25, 10]])), b(entry('lat', [[25, 10], [25, 10]])), ex)).toBe('stable'));
+});
+
+describe('статистика за 4 недели', () => {
+  const data = [
+    workout('2026-10-20', [entry('lat', [[20, 10]]), entry('push', [[null, 6]])]),
+    workout('2026-11-10', [entry('lat', [[25, 10]])]),
+    workout('2026-11-25', [entry('lat', [[25, 12]]), entry('push', [[null, 6]]), entry('raise', [[5, 10]])]),
+  ];
+  const s = periodStats(data, [ex, bw, db], '2026-11-29');
+  it('сравнивает с результатом до начала периода', () => {
+    expect(s.trends.find((t) => t.ex.id === 'lat')).toMatchObject({ verdict: 'progress', baseDate: '2026-10-20' });
+    expect(s.trends.find((t) => t.ex.id === 'push')?.verdict).toBe('stable');
+  });
+  it('одна запись — мало данных', () => expect(s.trends.find((t) => t.ex.id === 'raise')?.verdict).toBe('single'));
+  it('считает тренировки в периоде', () => expect(s.workouts).toBe(2));
+  it('вывод словами', () => {
+    expect(periodHeadline(s.counts).kind).toBe('up');
+    expect(periodHeadline({ progress: 0, stable: 3, regress: 1, single: 0 }).kind).toBe('hold');
+    expect(periodHeadline({ progress: 1, stable: 1, regress: 3, single: 0 }).kind).toBe('down');
+  });
+});

@@ -2,10 +2,35 @@
 @import 'konsta/react/theme.css';
 @import 'framework7-icons/css/framework7-icons.css';
 
+/*
+ * Скроллится только страница (.k-page), документ — никогда.
+ * Иначе на iOS документ (min-h-screen = 100vh > видимой области) уезжает вместе с хедером
+ * и не возвращается после фокуса в поле ввода.
+ */
 html,
-body,
-#root {
+body {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
   height: 100%;
+  width: 100%;
+}
+#root {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+}
+#root > .k-app {
+  min-height: 0 !important;
+  height: 100% !important;
+}
+.k-screen {
+  position: absolute;
+  inset: 0;
+}
+.k-page {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
 }
 /* фон под статус-баром и панелями Safari совпадает с фоном приложения */
 html,
@@ -30,14 +55,18 @@ body {
 
 /* Хедер: плотный фон с размытием, чтобы контент не просвечивал (sticky у Konsta уже есть) */
 .k-navbar {
-  background: rgb(239 239 244 / 0.86);
+  background: rgb(239 239 244 / 0.93);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
   box-shadow: 0 0.5px 0 rgb(0 0 0 / 0.12);
 }
 html.dark .k-navbar {
-  background: rgb(0 0 0 / 0.82);
+  background: rgb(0 0 0 / 0.9);
   box-shadow: 0 0.5px 0 rgb(255 255 255 / 0.15);
+}
+/* отступ контента от нижней границы хедера */
+.k-navbar {
+  margin-bottom: 12px;
 }
 /* внутри всплывающих окон фон окна */
 .k-popup .k-navbar {
@@ -45,4 +74,8 @@ html.dark .k-navbar {
 }
 html.dark .k-popup .k-navbar {
   background: rgb(28 28 30 / 0.9);
+}
+/* тосты над таббаром */
+.k-toast {
+  bottom: calc(env(safe-area-inset-bottom) + 92px) !important;
 }

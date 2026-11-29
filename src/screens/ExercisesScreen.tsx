@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { BlockTitle, Link, List, ListItem, Navbar, Page, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
+import { BlockTitle, List, ListItem, Navbar, Page, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
 import { fmtDate, useStore } from '../model/store';
 import { useNav } from '../nav';
 import type { Exercise, Workout } from '../model/types';
-import { Icon } from '../ui/common';
+import { NavIconButton } from '../ui/ios';
 import ExerciseEditor from './ExerciseEditor';
 import { workingSets } from '../logic/progress';
 
@@ -45,11 +45,7 @@ export default function ExercisesScreen() {
     <Page className="pb-32">
       <Navbar
         title="Упражнения"
-        right={
-          <Link aria-label="Новое упражнение" onClick={() => setCreating(true)}>
-            <Icon name="plus" className="!text-[22px]" />
-          </Link>
-        }
+        right={<NavIconButton kind="plus" label="Новое упражнение" onClick={() => setCreating(true)} />}
       />
       <Searchbar
         value={q}

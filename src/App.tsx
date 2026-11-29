@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { App as KApp, Tabbar, TabbarLink } from 'konsta/react';
-import { Icon } from './ui/common';
+import { App as KApp } from 'konsta/react';
+import { TabBar } from './ui/ios';
 import { NavContext, type Route, type Tab } from './nav';
 import WorkoutsScreen from './screens/WorkoutsScreen';
 import WorkoutScreen from './screens/WorkoutScreen';
@@ -57,10 +57,6 @@ export default function App() {
     route,
   };
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [route]);
-
   const isRoot = stack.length === 1;
 
   return (
@@ -76,19 +72,7 @@ export default function App() {
           {route.name === 'exercise' && <ExerciseScreen id={route.id} />}
           {route.name === 'data' && <DataScreen />}
         </div>
-        {isRoot && (
-          <Tabbar labels icons className="left-0 bottom-0 fixed">
-            {TABS.map((t) => (
-              <TabbarLink
-                key={t.id}
-                active={tab === t.id}
-                onClick={() => setTab(t.id)}
-                icon={<Icon name={tab === t.id ? t.iconActive : t.icon} className="!text-[26px]" />}
-                label={t.label}
-              />
-            ))}
-          </Tabbar>
-        )}
+        {isRoot && <TabBar tabs={TABS} active={tab} onChange={setTab} />}
       </NavContext.Provider>
     </KApp>
   );

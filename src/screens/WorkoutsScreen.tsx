@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockTitle, Dialog, DialogButton, List, ListItem, Navbar, Page,
+  Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, Dialog, DialogButton, List, ListItem, Navbar, Page,
 } from 'konsta/react';
 import { fmtDate, getState, isActive, isPlanned, today, uid, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
@@ -8,6 +8,7 @@ import { compare } from '../logic/progress';
 import { startWorkout } from '../logic/session';
 import type { Workout } from '../model/types';
 import { Icon, Muted } from '../ui/common';
+import { SectionHeader } from '../ui/ios';
 import Calendar, { typeColor } from '../ui/Calendar';
 
 const byDateDesc = (a: Workout, b: Workout) =>
@@ -36,12 +37,6 @@ const dayLabel = (d: string) => {
   return fmtDate(d);
 };
 
-/** Подсказка по сплиту «низ–верх»: чередуем от последней завершённой */
-function splitSuggestion(done: Workout[]): string | null {
-  const last = done.find((w) => /^(верх|низ)/i.test(w.title));
-  if (!last) return null;
-  return /^верх/i.test(last.title) ? 'Низ' : 'Верх';
-}
 
 export default function WorkoutsScreen() {
   const nav = useNav();
@@ -55,7 +50,6 @@ export default function WorkoutsScreen() {
   const drafts = workouts.filter(isPlanned).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const done = workouts.filter((w) => w.finishedAt).sort(byDateDesc);
   const todayDraft = drafts.find((w) => w.date === t) ?? drafts.find((w) => w.date < t);
-  const suggestion = splitSuggestion(done);
 
   const lastDay = done[0]?.date ?? t;
   const [month, setMonth] = useState(() => ({ y: Number(lastDay.slice(0, 4)), m: Number(lastDay.slice(5, 7)) - 1 }));
@@ -82,7 +76,7 @@ export default function WorkoutsScreen() {
       <Navbar title="Тренировки" />
 
       {/* ── Главный блок */}
-      <div className="px-4 mt-4">
+      <div className="px-4">
         {active ? (
           <Hero
             eyebrow="Идёт тренировка"
@@ -100,25 +94,11 @@ export default function WorkoutsScreen() {
             primary={{ label: 'Начать', icon: 'play_fill', onClick: () => start(todayDraft), disabled: !todayDraft.entries.length }}
             secondary={{ label: 'Изменить', onClick: () => nav.push({ name: 'plan', id: todayDraft.id }) }}
           />
-        ) : (
-          <Hero
-            eyebrow={suggestion ? 'Сегодня по сплиту' : 'Сегодня'}
-            title={suggestion ?? 'Новая тренировка'}
-            meta={done[0] ? `Последняя: ${done[0].title}, ${fmtDate(done[0].date)}` : 'Собери план — веса подставятся из прошлого раза'}
-            lines={[]}
-            primary={{ label: 'Собрать тренировку', icon: 'plus', onClick: () => (suggestion ? newDraft(suggestion) : setChooser(true)) }}
-            secondary={suggestion ? { label: 'Другая', onClick: () => setChooser(true) } : undefined}
-          />
-        )}
+        ) : null}
       </div>
 
       {/* ── Черновики */}
-      <div className="flex items-end justify-between pr-4">
-        <BlockTitle>Черновики</BlockTitle>
-        <button className="text-primary text-[15px] flex items-center gap-1 mb-2" onClick={() => setChooser(true)}>
-          <Icon name="plus" className="!text-[15px]" /> Новый
-        </button>
-      </div>
+      <SectionHeader title="Черновики" action={{ label: 'Новый', onClick: () => setChooser(true) }} />
       {drafts.length ? (
         <List strong inset>
           {drafts.map((d) => (
@@ -140,7 +120,7 @@ export default function WorkoutsScreen() {
       )}
 
       {/* ── История: календарь */}
-      <BlockTitle>История</BlockTitle>
+      <SectionHeader title="История" />
       <Block strong inset>
         <Calendar workouts={done} month={month} onMonth={setMonth} selected={selected} onSelect={setSelected} today={t} />
       </Block>

@@ -10,6 +10,7 @@ import { compare, findPrevious, fmt, isRepsBased, load, summaryLabel } from '../
 import { VerdictBadge } from '../ui/common';
 import type { Exercise, Workout, WorkoutEntry, WorkoutSet } from '../model/types';
 import { Icon, Muted, NumInput } from '../ui/common';
+import { NavIconButton } from '../ui/ios';
 
 export default function WorkoutScreen({ id }: { id: string }) {
   const nav = useNav();
@@ -75,9 +76,7 @@ export default function WorkoutScreen({ id }: { id: string }) {
               <b>Завершить</b>
             </Link>
           ) : editing ? (
-            <Link onClick={() => setEditing(false)}>
-              <b>Готово</b>
-            </Link>
+            <NavIconButton kind="check" label="Готово" onClick={() => setEditing(false)} />
           ) : (
             <Link onClick={() => setEditing(true)}>Изм.</Link>
           )

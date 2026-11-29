@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { BlockTitle, Checkbox, Link, List, ListInput, ListItem, Navbar, Page, Popup, Toggle } from 'konsta/react';
+import { BlockTitle, Checkbox, List, ListInput, ListItem, Navbar, Page, Popup, Toggle } from 'konsta/react';
 import { uid, upsertExercise } from '../model/store';
 import type { Equipment, Exercise, Zone } from '../model/types';
 import { EQUIPMENT, MUSCLES } from '../data/exercises';
+import { NavIconButton } from '../ui/ios';
 
 const empty = (): Exercise => ({
   id: uid(), name: '', zone: 'Верх', muscles: [], equipment: 'Гантели', twoDumbbells: false,
@@ -31,17 +32,17 @@ export default function ExerciseEditor({
       <Page className="pb-10">
         <Navbar
           title={exercise ? 'Изменить' : 'Новое упражнение'}
-          left={<Link onClick={onClose}>Отмена</Link>}
+          left={<NavIconButton kind="close" label="Отмена" onClick={onClose} />}
           right={
-            <Link
-              className={valid ? '' : 'opacity-40 pointer-events-none'}
+            <NavIconButton
+              kind="check"
+              label="Сохранить"
+              disabled={!valid}
               onClick={() => {
                 upsertExercise({ ...e, name: e.name.trim() });
                 onClose();
               }}
-            >
-              <b>Сохранить</b>
-            </Link>
+            />
           }
         />
         <List strong inset>

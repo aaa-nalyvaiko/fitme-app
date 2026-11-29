@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockTitle, Button, List, ListItem, Navbar, Page,
 } from 'konsta/react';
-import { fmtDate, getState, today, uid, upsertWorkout, useStore } from '../model/store';
+import { fmtDate, getState, isPlanned, today, uid, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { compare } from '../logic/progress';
 import type { Workout } from '../model/types';
@@ -31,10 +31,10 @@ export default function WorkoutsScreen() {
   const done = workouts.filter((w) => w.finishedAt).sort(sortDesc);
 
   const start = (title: string) => {
-    const w: Workout = { id: uid(), date: today(), title, note: '', entries: [], startedAt: new Date().toISOString() };
+    const w: Workout = { id: uid(), date: today(), title, note: '', entries: [], startedAt: new Date().toISOString(), status: 'planned' };
     upsertWorkout(w);
     setChooser(false);
-    nav.push({ name: 'workout', id: w.id });
+    nav.push({ name: 'plan', id: w.id });
   };
 
   return (
@@ -43,13 +43,13 @@ export default function WorkoutsScreen() {
 
       {active.map((w) => (
         <Block key={w.id} strong inset className="!my-4">
-          <button className="w-full text-left" onClick={() => nav.push({ name: 'workout', id: w.id })}>
+          <button className="w-full text-left" onClick={() => nav.push({ name: isPlanned(w) ? 'plan' : 'session', id: w.id })}>
             <div className="flex items-center gap-3">
               <span className="w-10 h-10 rounded-full bg-primary/15 text-primary flex items-center justify-center">
-                <Icon name="flame_fill" className="!text-[20px]" />
+                <Icon name={isPlanned(w) ? 'square_pencil' : 'flame_fill'} className="!text-[20px]" />
               </span>
               <div className="flex-1">
-                <div className="font-semibold text-[17px]">Идёт тренировка · {w.title}</div>
+                <div className="font-semibold text-[17px]">{isPlanned(w) ? 'Черновик' : 'Идёт тренировка'} · {w.title}</div>
                 <Muted className="text-[15px]">
                   {fmtDate(w.date)} · упражнений: {w.entries.length}
                 </Muted>

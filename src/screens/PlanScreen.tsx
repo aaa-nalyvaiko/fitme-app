@@ -1,0 +1,189 @@
+import { useState } from 'react';
+import {
+  Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, BlockTitle, Button, Dialog, DialogButton,
+  List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Stepper,
+} from 'konsta/react';
+import { buildEntry, deleteWorkout, fmtDate, uid, upsertWorkout, useStore } from '../model/store';
+import { useNav } from '../nav';
+import { findPrevious, summaryLabel } from '../logic/progress';
+import { startWorkout } from '../logic/session';
+import type { Exercise, Workout } from '../model/types';
+import ExercisePicker from '../ui/ExercisePicker';
+import { Icon, Muted } from '../ui/common';
+
+/** Создание тренировки: упражнения, число подходов, порядок. Ввод цифр — уже в процессе. */
+export default function PlanScreen({ id }: { id: string }) {
+  const nav = useNav();
+  const workout = useStore((d) => d.workouts.find((w) => w.id === id));
+  const workouts = useStore((d) => d.workouts);
+  const exercises = useStore((d) => d.exercises);
+  const [picker, setPicker] = useState(false);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  if (!workout) return null;
+  const save = (w: Workout) => upsertWorkout(w);
+  const exById = (eid: string) => exercises.find((e) => e.id === eid);
+
+  const add = (ex: Exercise) => {
+    save({ ...workout, entries: [...workout.entries, buildEntry(ex, workouts, workout)] });
+    setPicker(false);
+  };
+
+  const setCount = (entryId: string, n: number) =>
+    save({
+      ...workout,
+      entries: workout.entries.map((e) => {
+        if (e.id !== entryId) return e;
+        if (n < 1) return e;
+        if (n < e.sets.length) return { ...e, sets: e.sets.slice(0, n) };
+        const last = e.sets[e.sets.length - 1];
+        const extra = Array.from({ length: n - e.sets.length }, () => ({
+          id: uid(), weight: last?.weight ?? null, reps: last?.reps ?? null, warmup: false, done: false, edits: 0,
+        }));
+        return { ...e, sets: [...e.sets, ...extra] };
+      }),
+    });
+
+  const toggleWarmup = (entryId: string) =>
+    save({
+      ...workout,
+      entries: workout.entries.map((e) => {
+        if (e.id !== entryId) return e;
+        if (e.sets[0]?.warmup) return { ...e, sets: e.sets.slice(1) };
+        const first = e.sets.find((s) => !s.warmup);
+        const w = first?.weight != null ? Math.round((first.weight * 0.5) / 2.5) * 2.5 : null;
+        return { ...e, sets: [{ id: uid(), weight: w, reps: 15, warmup: true, done: false, edits: 0 }, ...e.sets] };
+      }),
+    });
+
+  const menuEntry = workout.entries.find((e) => e.id === menuFor);
+  const menuIdx = menuEntry ? workout.entries.indexOf(menuEntry) : -1;
+  const move = (dir: -1 | 1) => {
+    const arr = [...workout.entries];
+    const j = menuIdx + dir;
+    if (j < 0 || j >= arr.length) return;
+    [arr[menuIdx], arr[j]] = [arr[j], arr[menuIdx]];
+    save({ ...workout, entries: arr });
+    setMenuFor(null);
+  };
+
+  const start = () => {
+    save(startWorkout(workout));
+    nav.replace({ name: 'session', id: workout.id });
+  };
+
+  return (
+    <Page className="pb-40">
+      <Navbar
+        title="Новая тренировка"
+        subtitle={`${workout.title} · ${fmtDate(workout.date)}`}
+        left={<NavbarBackLink text="Тренировки" onClick={nav.back} />}
+      />
+
+      <BlockTitle>Упражнения</BlockTitle>
+      {workout.entries.length > 0 ? (
+        <List strong inset>
+          {workout.entries.map((entry, i) => {
+            const ex = exById(entry.exerciseId);
+            if (!ex) return null;
+            const prev = findPrevious(workouts, ex.id, workout);
+            const work = entry.sets.filter((s) => !s.warmup).length;
+            const warm = entry.sets.some((s) => s.warmup);
+            return (
+              <ListItem
+                key={entry.id}
+                media={<span className="w-6 text-center text-black/35 dark:text-white/35 tabular-nums font-semibold">{i + 1}</span>}
+                title={<span className="font-medium">{ex.name}</span>}
+                after={
+                  <button aria-label="Действия" className="text-primary" onClick={() => setMenuFor(entry.id)}>
+                    <Icon name="ellipsis_circle" className="!text-[22px]" />
+                  </button>
+                }
+                footer={
+                  <div className="mt-1 space-y-2">
+                    <div className="text-[13px]">
+                      {prev ? `Прошлый раз, ${fmtDate(prev.workout.date)}: ${summaryLabel(prev.entry, ex)}` : 'Первый раз'}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Stepper
+                        small
+                        raised
+                        value={work}
+                        onMinus={() => work > 1 && setCount(entry.id, entry.sets.length - 1)}
+                        onPlus={() => setCount(entry.id, entry.sets.length + 1)}
+                      />
+                      <span className="text-[14px] text-black dark:text-white">
+                        {work} {work === 1 ? 'подход' : work < 5 ? 'подхода' : 'подходов'}
+                        {warm ? ' + разминка' : ''}
+                      </span>
+                    </div>
+                  </div>
+                }
+              />
+            );
+          })}
+        </List>
+      ) : (
+        <Block strong inset className="text-center">
+          <Muted>Выбери упражнения под настроение. Веса и повторы подставятся из прошлого раза — вводить их будешь по ходу.</Muted>
+        </Block>
+      )}
+
+      <Block inset>
+        <Button large rounded tonal onClick={() => setPicker(true)}>
+          <Icon name="plus" className="!text-[18px] mr-1.5" />
+          Добавить упражнение
+        </Button>
+      </Block>
+
+      <BlockTitle>Параметры</BlockTitle>
+      <List strong inset>
+        <ListInput label="Название" type="text" value={workout.title} onChange={(e: React.ChangeEvent<HTMLInputElement>) => save({ ...workout, title: e.target.value })} />
+        <ListInput label="Дата" type="date" value={workout.date} onChange={(e: React.ChangeEvent<HTMLInputElement>) => e.target.value && save({ ...workout, date: e.target.value })} />
+      </List>
+      <List strong inset>
+        <ListItem link chevron={false} title={<span className="text-red-500">Удалить черновик</span>} onClick={() => setConfirmDelete(true)} />
+      </List>
+      <BlockFooter>Черновик сохраняется — можно собрать тренировку заранее и начать в зале.</BlockFooter>
+
+      <div className="fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-gradient-to-t from-[#f2f2f7] via-[#f2f2f7] dark:from-black dark:via-black to-transparent">
+        <Button large rounded disabled={!workout.entries.length} onClick={start}>
+          <Icon name="play_fill" className="!text-[18px] mr-1.5" />
+          Начать тренировку
+        </Button>
+      </div>
+
+      <ExercisePicker opened={picker} onClose={() => setPicker(false)} exercises={exercises} workout={workout} workouts={workouts} onPick={add} />
+
+      <Actions opened={!!menuEntry} onBackdropClick={() => setMenuFor(null)}>
+        <ActionsGroup>
+          <ActionsLabel>{menuEntry && exById(menuEntry.exerciseId)?.name}</ActionsLabel>
+          <ActionsButton onClick={() => { if (menuEntry) toggleWarmup(menuEntry.id); setMenuFor(null); }}>
+            {menuEntry?.sets[0]?.warmup ? 'Убрать разминочный подход' : 'Добавить разминочный подход'}
+          </ActionsButton>
+          <ActionsButton onClick={() => move(-1)} disabled={menuIdx <= 0}>Переместить выше</ActionsButton>
+          <ActionsButton onClick={() => move(1)} disabled={menuIdx >= workout.entries.length - 1}>Переместить ниже</ActionsButton>
+          <ActionsButton className="!text-red-500" onClick={() => { save({ ...workout, entries: workout.entries.filter((e) => e.id !== menuFor) }); setMenuFor(null); }}>
+            Удалить из тренировки
+          </ActionsButton>
+        </ActionsGroup>
+        <ActionsGroup>
+          <ActionsButton bold onClick={() => setMenuFor(null)}>Отмена</ActionsButton>
+        </ActionsGroup>
+      </Actions>
+
+      <Dialog
+        opened={confirmDelete}
+        onBackdropClick={() => setConfirmDelete(false)}
+        title="Удалить черновик?"
+        buttons={
+          <>
+            <DialogButton onClick={() => setConfirmDelete(false)}>Отмена</DialogButton>
+            <DialogButton strong className="!text-red-500" onClick={() => { deleteWorkout(workout.id); nav.back(); }}>Удалить</DialogButton>
+          </>
+        }
+      />
+    </Page>
+  );
+}

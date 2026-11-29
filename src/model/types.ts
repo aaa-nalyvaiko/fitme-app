@@ -27,6 +27,8 @@ export interface Exercise {
   step: number | null;
   technique: string;
   archived: boolean;
+  /** Отдых после подхода, сек. По умолчанию 90 */
+  restSec?: number;
 }
 
 export interface WorkoutSet {
@@ -40,6 +42,10 @@ export interface WorkoutSet {
   /** Сколько раз правили поля до отметки — для метрики «отмечено одним тапом» */
   edits: number;
   doneAt?: string;
+  /** Длительность подхода по секундомеру, сек */
+  durationSec?: number;
+  /** Фактический отдых после подхода, сек */
+  restSec?: number;
 }
 
 export interface Recommendation {
@@ -68,6 +74,24 @@ export interface Workout {
   finishedAt?: string;
   /** Импортировано из Notion — сравнение может быть менее точным */
   source?: 'notion';
+  /** planned — собирается план; active — идёт; нет поля + finishedAt — завершена */
+  status?: 'planned' | 'active';
+  /** Состояние экрана процесса, переживает перезагрузку */
+  live?: LiveState;
+}
+
+export type LivePhase = 'ready' | 'set' | 'reps' | 'rest' | 'done';
+
+export interface LiveState {
+  entryIdx: number;
+  setIdx: number;
+  phase: LivePhase;
+  /** Когда началась текущая фаза (ISO) — таймеры считаются от него, а не тиками */
+  phaseStartedAt: string;
+  /** Длительность текущего отдыха, сек */
+  restTotal?: number;
+  /** Подход, после которого идёт отдых — чтобы записать фактический отдых */
+  restAfter?: { entryIdx: number; setIdx: number };
 }
 
 export interface AppData {

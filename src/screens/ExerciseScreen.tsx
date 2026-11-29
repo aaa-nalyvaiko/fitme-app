@@ -54,6 +54,7 @@ export default function ExerciseScreen({ id }: { id: string }) {
         <ListItem title="Оборудование" after={ex.equipment + (ex.twoDumbbells ? ', две гантели' : '')} />
         <ListItem title="Диапазон повторов" after={ex.repMin != null ? `${ex.repMin}–${ex.repMax}` : '—'} />
         <ListItem title="Шаг веса" after={ex.step != null ? `${fmt(ex.step)} кг` : '—'} />
+        <ListItem title="Отдых" after={`${ex.restSec ?? 90} с`} />
       </List>
       {ex.technique && (
         <>

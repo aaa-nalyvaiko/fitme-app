@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockTitle, Button, Dialog, DialogButton, Link, List,
-  ListInput, ListItem, Navbar, NavbarBackLink, Page, Popup, Searchbar, Segmented, SegmentedButton,
+  ListInput, ListItem, Navbar, NavbarBackLink, Page,
 } from 'konsta/react';
-import { deleteWorkout, fmtDate, uid, upsertWorkout, useStore } from '../model/store';
+import { buildEntry, deleteWorkout, finishWorkout, fmtDate, uid, upsertWorkout, useStore } from '../model/store';
+import ExercisePicker from '../ui/ExercisePicker';
 import { useNav } from '../nav';
-import { findPrevious, isRepsBased, recommend, summaryLabel } from '../logic/progress';
-import type { Exercise, Workout, WorkoutEntry, WorkoutSet, Zone } from '../model/types';
+import { findPrevious, isRepsBased, summaryLabel } from '../logic/progress';
+import type { Exercise, Workout, WorkoutEntry, WorkoutSet } from '../model/types';
 import { Icon, Muted, NumInput } from '../ui/common';
 
 export default function WorkoutScreen({ id }: { id: string }) {
@@ -35,31 +36,17 @@ export default function WorkoutScreen({ id }: { id: string }) {
     save({ ...workout, entries: workout.entries.map((e) => (e.id === entryId ? fn(e) : e)) });
 
   const addExercise = (ex: Exercise) => {
-    const prev = findPrevious(workouts, ex.id, workout);
-    const sets: WorkoutSet[] = prev
-      ? prev.entry.sets
-          .filter((s) => s.done)
-          .map((s) => ({ id: uid(), weight: s.weight, reps: s.reps, warmup: s.warmup, done: false, edits: 0 }))
-      : [{ id: uid(), weight: null, reps: null, warmup: false, done: false, edits: 0 }];
-    const entry: WorkoutEntry = { id: uid(), exerciseId: ex.id, note: '', sets };
-    save({ ...workout, entries: [...workout.entries, entry] });
+    save({ ...workout, entries: [...workout.entries, buildEntry(ex, workouts, workout)] });
     setPicker(false);
   };
 
   const undone = workout.entries.reduce((a, e) => a + e.sets.filter((s) => !s.done).length, 0);
 
   const finish = () => {
-    const entries = workout.entries
-      .map((e) => {
-        const sets = e.sets.filter((s) => s.done);
-        const ex = exById(e.exerciseId);
-        const next = { ...e, sets };
-        return { ...next, recommendation: ex ? recommend(next, ex) ?? undefined : undefined };
-      })
-      .filter((e) => e.sets.length || e.note.trim());
-    save({ ...workout, entries, finishedAt: new Date().toISOString() });
+    finishWorkout(workout);
     setConfirmFinish(false);
-    nav.replace({ name: 'summary', id: workout.id });
+    nav.reset();
+    nav.push({ name: 'summary', id: workout.id });
   };
 
   const menuEntry = workout.entries.find((e) => e.id === menuFor);
@@ -77,8 +64,8 @@ export default function WorkoutScreen({ id }: { id: string }) {
     <Page className="pb-24">
       <Navbar
         title={workout.title}
-        subtitle={active ? `${fmtDate(workout.date)} · идёт` : fmtDate(workout.date)}
-        left={<NavbarBackLink text="Тренировки" onClick={nav.back} />}
+        subtitle={active ? `обзор · ${fmtDate(workout.date)}` : fmtDate(workout.date)}
+        left={<NavbarBackLink text="Назад" onClick={nav.back} />}
         right={
           active ? (
             <Link onClick={() => (undone ? setConfirmFinish(true) : finish())}>
@@ -386,76 +373,5 @@ function EntryCard({
         </li>
       </List>
     </>
-  );
-}
-
-function ExercisePicker({
-  opened, onClose, exercises, workout, workouts, onPick,
-}: {
-  opened: boolean;
-  onClose: () => void;
-  exercises: Exercise[];
-  workout: Workout;
-  workouts: Workout[];
-  onPick: (e: Exercise) => void;
-}) {
-  const initial: Zone | 'all' = workout.title === 'Верх' || workout.title === 'Низ' ? workout.title : 'all';
-  const [zone, setZone] = useState<Zone | 'all'>(initial);
-  const [q, setQ] = useState('');
-  const inWorkout = new Set(workout.entries.map((e) => e.exerciseId));
-  const list = exercises
-    .filter((e) => !e.archived)
-    .filter((e) => zone === 'all' || e.zone === zone)
-    .filter((e) => !q || (e.name + ' ' + e.muscles.join(' ')).toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-
-  return (
-    <Popup opened={opened} onBackdropClick={onClose}>
-      <Page>
-        <Navbar
-          title="Упражнения"
-          right={<Link onClick={onClose}>Закрыть</Link>}
-          subnavbar={
-            <Segmented strong>
-              {(['Верх', 'Низ', 'Пресс', 'all'] as const).map((z) => (
-                <SegmentedButton key={z} active={zone === z} onClick={() => setZone(z)}>
-                  {z === 'all' ? 'Все' : z}
-                </SegmentedButton>
-              ))}
-            </Segmented>
-          }
-        />
-        <Searchbar
-          value={q}
-          placeholder="Поиск по названию или мышце"
-          onInput={(e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value)}
-          onClear={() => setQ('')}
-          disableButton={false}
-        />
-        <List strong inset>
-          {list.map((e) => {
-            const prev = findPrevious(workouts, e.id, workout);
-            return (
-              <ListItem
-                key={e.id}
-                link
-                chevron={false}
-                onClick={() => onPick(e)}
-                title={e.name}
-                subtitle={e.muscles.join(', ')}
-                after={
-                  inWorkout.has(e.id) ? (
-                    <Icon name="checkmark_alt" className="!text-[18px] text-primary" />
-                  ) : prev ? (
-                    <span className="text-[13px]">{fmtDate(prev.workout.date)}</span>
-                  ) : undefined
-                }
-              />
-            );
-          })}
-          {!list.length && <ListItem title={<Muted>Ничего не найдено</Muted>} />}
-        </List>
-      </Page>
-    </Popup>
   );
 }

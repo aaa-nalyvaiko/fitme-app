@@ -5,6 +5,8 @@ export type Tab = 'workouts' | 'exercises' | 'data';
 export type Route =
   | { name: 'workouts' }
   | { name: 'workout'; id: string }
+  | { name: 'plan'; id: string }
+  | { name: 'session'; id: string }
   | { name: 'summary'; id: string }
   | { name: 'exercises' }
   | { name: 'exercise'; id: string }

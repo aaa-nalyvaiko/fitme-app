@@ -68,6 +68,7 @@ export default function ExerciseEditor({
           <ListInput label="Повторы: от" type="text" inputMode="numeric" value={e.repMin ?? ''} onChange={(x: Ev) => set({ repMin: num(x.target.value) })} />
           <ListInput label="Повторы: до" type="text" inputMode="numeric" value={e.repMax ?? ''} onChange={(x: Ev) => set({ repMax: num(x.target.value) })} />
           <ListInput label="Шаг веса, кг" type="text" inputMode="decimal" value={e.step ?? ''} onChange={(x: Ev) => set({ step: num(x.target.value) })} />
+          <ListInput label="Отдых между подходами, сек" type="text" inputMode="numeric" placeholder="90" value={e.restSec ?? ''} onChange={(x: Ev) => set({ restSec: num(x.target.value) ?? undefined })} />
         </List>
 
         <BlockTitle>Группы мышц</BlockTitle>

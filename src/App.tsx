@@ -4,6 +4,8 @@ import { Icon } from './ui/common';
 import { NavContext, type Route, type Tab } from './nav';
 import WorkoutsScreen from './screens/WorkoutsScreen';
 import WorkoutScreen from './screens/WorkoutScreen';
+import PlanScreen from './screens/PlanScreen';
+import SessionScreen from './screens/SessionScreen';
 import SummaryScreen from './screens/SummaryScreen';
 import ExercisesScreen from './screens/ExercisesScreen';
 import ExerciseScreen from './screens/ExerciseScreen';
@@ -67,6 +69,8 @@ export default function App() {
         <div key={tab + stack.length + route.name} className="k-screen">
           {route.name === 'workouts' && <WorkoutsScreen />}
           {route.name === 'workout' && <WorkoutScreen id={route.id} />}
+          {route.name === 'plan' && <PlanScreen id={route.id} />}
+          {route.name === 'session' && <SessionScreen id={route.id} />}
           {route.name === 'summary' && <SummaryScreen id={route.id} />}
           {route.name === 'exercises' && <ExercisesScreen />}
           {route.name === 'exercise' && <ExerciseScreen id={route.id} />}

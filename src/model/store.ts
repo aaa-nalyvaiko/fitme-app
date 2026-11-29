@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { SEED_EXERCISES } from '../data/exercises';
-import type { AppData, Exercise, Workout } from './types';
+import type { AppData, Exercise, Workout, WorkoutEntry, WorkoutSet } from './types';
+import { findPrevious, recommend } from '../logic/progress';
 
 const KEY = 'fitme.v1';
 
@@ -123,3 +124,38 @@ export const fmtDate = (iso: string) => {
   const [, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]}`;
 };
+
+// ── Тренировка: сборка и завершение
+
+
+/** Новая запись упражнения, подходы предзаполнены прошлым разом */
+export function buildEntry(ex: Exercise, workouts: Workout[], w: Workout): WorkoutEntry {
+  const prev = findPrevious(workouts, ex.id, w);
+  const sets: WorkoutSet[] = prev
+    ? prev.entry.sets
+        .filter((s) => s.done)
+        .map((s) => ({ id: uid(), weight: s.weight, reps: s.reps, warmup: s.warmup, done: false, edits: 0 }))
+    : [
+        { id: uid(), weight: null, reps: ex.repMin, warmup: false, done: false, edits: 0 },
+        { id: uid(), weight: null, reps: ex.repMin, warmup: false, done: false, edits: 0 },
+        { id: uid(), weight: null, reps: ex.repMin, warmup: false, done: false, edits: 0 },
+      ];
+  return { id: uid(), exerciseId: ex.id, note: '', sets };
+}
+
+/** Завершение: невыполненные подходы удаляются, фиксируются рекомендации */
+export function finishWorkout(w: Workout) {
+  const exercises = getState().exercises;
+  const entries = w.entries
+    .map((e) => {
+      const sets = e.sets.filter((s) => s.done);
+      const ex = exercises.find((x) => x.id === e.exerciseId);
+      const next = { ...e, sets };
+      return { ...next, recommendation: ex ? recommend(next, ex) ?? undefined : undefined };
+    })
+    .filter((e) => e.sets.length || e.note.trim());
+  upsertWorkout({ ...w, entries, status: undefined, live: undefined, finishedAt: new Date().toISOString() });
+}
+
+export const isPlanned = (w: Workout) => !w.finishedAt && w.status === 'planned';
+export const isActive = (w: Workout) => !w.finishedAt && w.status !== 'planned';

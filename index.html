@@ -7,7 +7,13 @@
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" id="sb-style" />
+    <script>
+      // В тёмной теме статус-бар установленного приложения прозрачный (под ним чёрный фон приложения),
+      // в светлой — стандартный. iOS читает это при запуске.
+      if (matchMedia('(prefers-color-scheme: dark)').matches)
+        document.getElementById('sb-style').setAttribute('content', 'black-translucent');
+    </script>
     <meta name="apple-mobile-web-app-title" content="FitMe" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icon-180.png" />

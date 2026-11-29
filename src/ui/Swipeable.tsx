@@ -65,7 +65,7 @@ export default function Swipeable({
           onAction();
         }}
         className={`absolute inset-y-0 right-0 flex items-center justify-end pr-5 text-white text-[15px] font-semibold ${bg}`}
-        style={{ width: Math.max(W, -x) }}
+        style={{ width: Math.max(W, -x), visibility: x === 0 && !drag ? 'hidden' : 'visible' }}
       >
         {actionLabel}
       </button>

@@ -6,7 +6,8 @@ import {
 import { buildEntry, deleteWorkout, finishWorkout, fmtDate, uid, upsertWorkout, useStore } from '../model/store';
 import ExercisePicker from '../ui/ExercisePicker';
 import { useNav } from '../nav';
-import { findPrevious, isRepsBased, summaryLabel } from '../logic/progress';
+import { compare, findPrevious, fmt, isRepsBased, load, summaryLabel } from '../logic/progress';
+import { VerdictBadge } from '../ui/common';
 import type { Exercise, Workout, WorkoutEntry, WorkoutSet } from '../model/types';
 import { Icon, Muted, NumInput } from '../ui/common';
 
@@ -20,6 +21,8 @@ export default function WorkoutScreen({ id }: { id: string }) {
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [techFor, setTechFor] = useState<Exercise | null>(null);
+  // Завершённые тренировки открываются на просмотр, править — по «Изм.»
+  const [editing, setEditing] = useState(() => !workout?.finishedAt);
 
   if (!workout) {
     return (
@@ -71,11 +74,36 @@ export default function WorkoutScreen({ id }: { id: string }) {
             <Link onClick={() => (undone ? setConfirmFinish(true) : finish())}>
               <b>Завершить</b>
             </Link>
+          ) : editing ? (
+            <Link onClick={() => setEditing(false)}>
+              <b>Готово</b>
+            </Link>
           ) : (
-            <Link onClick={() => nav.push({ name: 'summary', id: workout.id })}>Итог</Link>
+            <Link onClick={() => setEditing(true)}>Изм.</Link>
           )
         }
       />
+
+      {!editing && (
+        <>
+          {workout.entries.map((entry, i) => {
+            const ex = exById(entry.exerciseId);
+            return ex ? <ReadEntry key={entry.id} index={i} entry={entry} ex={ex} workout={workout} workouts={workouts} /> : null;
+          })}
+          {!workout.entries.length && (
+            <Block className="text-center !mt-10">
+              <Muted>В этой тренировке нет упражнений.</Muted>
+            </Block>
+          )}
+          <Block inset className="!mt-6">
+            <Button large rounded tonal onClick={() => nav.push({ name: 'summary', id: workout.id })}>
+              <Icon name="chart_bar_alt_fill" className="!text-[18px] mr-1.5" />
+              Итог и рекомендации
+            </Button>
+          </Block>
+        </>
+      )}
+      {editing && (<>
 
       {workout.note && (
         <Block className="!mt-4">
@@ -137,6 +165,7 @@ export default function WorkoutScreen({ id }: { id: string }) {
           onClick={() => setConfirmDelete(true)}
         />
       </List>
+      </>)}
 
       <ExercisePicker
         opened={picker}
@@ -371,6 +400,47 @@ function EntryCard({
             onChange={(e) => onChange((x) => ({ ...x, note: e.target.value }))}
           />
         </li>
+      </List>
+    </>
+  );
+}
+
+/** Просмотр упражнения завершённой тренировки */
+function ReadEntry({ index, entry, ex, workout, workouts }: { index: number; entry: WorkoutEntry; ex: Exercise; workout: Workout; workouts: Workout[] }) {
+  const c = compare(workouts, workout, entry, ex);
+  const reps = isRepsBased(ex);
+  let n = 0;
+  return (
+    <>
+      <div className="flex items-center gap-2 px-4 mt-6 mb-1.5">
+        <div className="flex-1 text-[17px] font-semibold leading-snug">
+          <span className="text-black/35 dark:text-white/35 mr-1.5 tabular-nums">{index + 1}</span>
+          {ex.name}
+        </div>
+        <VerdictBadge v={c.verdict} withLabel />
+      </div>
+      <List strong inset className="!my-0">
+        {entry.sets.map((s) => {
+          if (!s.warmup) n++;
+          return (
+            <li key={s.id} className="px-4 py-2 flex items-center gap-3 text-[16px]">
+              <span className={`w-6 text-center font-semibold tabular-nums ${s.warmup ? 'text-orange-500' : 'text-black/40 dark:text-white/40'}`}>
+                {s.warmup ? 'Р' : n}
+              </span>
+              <span className="flex-1 tabular-nums">
+                {reps || s.weight == null ? `${s.reps ?? '—'} повт.` : `${fmt(s.weight)} кг × ${s.reps ?? '—'}`}
+                {ex.twoDumbbells && s.weight != null && <Muted className="text-[13px] ml-1.5">({fmt(load(s, ex))} кг всего)</Muted>}
+              </span>
+              {s.durationSec != null && <Muted className="text-[13px] tabular-nums">{Math.floor(s.durationSec / 60)}:{String(s.durationSec % 60).padStart(2, '0')}</Muted>}
+            </li>
+          );
+        })}
+        {!entry.sets.length && <li className="px-4 py-2"><Muted>Подходы не записаны</Muted></li>}
+        {entry.note && (
+          <li className="px-4 py-2 text-[14px]">
+            <Muted>{entry.note}</Muted>
+          </li>
+        )}
       </List>
     </>
   );

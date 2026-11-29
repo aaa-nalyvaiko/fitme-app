@@ -27,3 +27,22 @@ body {
     font-size: 16px; /* iOS не зумит поля от 16px */
   }
 }
+
+/* Хедер: плотный фон с размытием, чтобы контент не просвечивал (sticky у Konsta уже есть) */
+.k-navbar {
+  background: rgb(239 239 244 / 0.86);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 0.5px 0 rgb(0 0 0 / 0.12);
+}
+html.dark .k-navbar {
+  background: rgb(0 0 0 / 0.82);
+  box-shadow: 0 0.5px 0 rgb(255 255 255 / 0.15);
+}
+/* внутри всплывающих окон фон окна */
+.k-popup .k-navbar {
+  background: rgb(242 242 247 / 0.9);
+}
+html.dark .k-popup .k-navbar {
+  background: rgb(28 28 30 / 0.9);
+}

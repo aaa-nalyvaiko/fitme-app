@@ -354,7 +354,7 @@ export default function SessionScreen({ id }: { id: string }) {
                   save(saveSet(w, repsBased ? null : draftW, draftR, draftW !== set.weight || draftR !== set.reps, exercises)),
                 )}
               >
-                Сохранить
+                <Icon name="checkmark_alt" className="!text-[18px] mr-1.5" /> Сохранить
               </Button>
             </Block>
           )}

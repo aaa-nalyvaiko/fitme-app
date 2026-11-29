@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Block, BlockFooter, BlockTitle, Button, Link, List, ListItem, Navbar, NavbarBackLink, Page, Sheet, Toolbar } from 'konsta/react';
+import { Block, BlockFooter, BlockTitle, Button, List, ListItem, Navbar, NavbarBackLink, Page, Sheet, Toolbar } from 'konsta/react';
 import { fmtDate, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { compare, e1rm, fmt, load, recommend, workingSets, type Comparison } from '../logic/progress';
 import type { Exercise, WorkoutEntry } from '../model/types';
 import { Icon, Muted, VERDICT, VerdictBadge } from '../ui/common';
+import { NavIconButton } from '../ui/ios';
 
 const signed = (n: number, unit: string) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${fmt(Math.abs(n))}${unit}`;
 
@@ -31,7 +32,7 @@ export default function SummaryScreen({ id }: { id: string }) {
         title="Итог"
         subtitle={`${workout.title} · ${fmtDate(workout.date)}`}
         left={<NavbarBackLink text="Назад" onClick={nav.back} />}
-        right={<Link onClick={nav.reset}>Готово</Link>}
+        right={<NavIconButton kind="check" label="Готово" onClick={nav.reset} />}
       />
 
       <Block strong inset className="!mt-4">
@@ -100,9 +101,7 @@ export default function SummaryScreen({ id }: { id: string }) {
         <Toolbar top className="justify-end ios:pt-4">
           <div className="ios:hidden" />
           <div className="flex-1 px-4 font-semibold text-[17px] self-center">Как посчитано</div>
-          <Link onClick={() => setHint(null)}>
-            Закрыть
-          </Link>
+          <NavIconButton kind="close" label="Закрыть" onClick={() => setHint(null)} />
         </Toolbar>
         {hint && <Explain {...hint} />}
       </Sheet>

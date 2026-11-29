@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import {
-  Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, BlockTitle, Button, Dialog, DialogButton,
-  List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Stepper,
+  Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, Button, Dialog, DialogButton,
+  List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Toast,
 } from 'konsta/react';
 import { buildEntry, deleteWorkout, fmtDate, isActive, today, uid, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
-import { findPrevious, isRepsBased, recommend, summaryLabel } from '../logic/progress';
+import { findPrevious, fmt, isRepsBased, recommend, summaryLabel } from '../logic/progress';
 import { startWorkout } from '../logic/session';
-import type { Exercise, Workout } from '../model/types';
+import type { Exercise, Workout, WorkoutEntry } from '../model/types';
 import ExercisePicker from '../ui/ExercisePicker';
 import { Icon, Muted, NumInput } from '../ui/common';
+import { IOSStepper, IOSSwitch, NavIconButton, Row, SectionHeader } from '../ui/ios';
 
-/** Создание тренировки: упражнения, число подходов, порядок. Ввод цифр — уже в процессе. */
+const plural = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'подход' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'подхода' : 'подходов');
+
+/** Создание тренировки: упражнения, число подходов, порядок, вес на сегодня. */
 export default function PlanScreen({ id }: { id: string }) {
   const nav = useNav();
   const workout = useStore((d) => d.workouts.find((w) => w.id === id));
@@ -21,43 +24,47 @@ export default function PlanScreen({ id }: { id: string }) {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
   const otherActive = workouts.some((w) => w.id !== id && isActive(w));
 
   if (!workout) return null;
   const save = (w: Workout) => upsertWorkout(w);
   const exById = (eid: string) => exercises.find((e) => e.id === eid);
+  const patchEntry = (entryId: string, fn: (e: WorkoutEntry) => WorkoutEntry) =>
+    save({ ...workout, entries: workout.entries.map((e) => (e.id === entryId ? fn(e) : e)) });
 
   const add = (ex: Exercise) => {
     save({ ...workout, entries: [...workout.entries, buildEntry(ex, workouts, workout)] });
     setPicker(false);
   };
 
-  const setCount = (entryId: string, n: number) =>
-    save({
-      ...workout,
-      entries: workout.entries.map((e) => {
-        if (e.id !== entryId) return e;
-        if (n < 1) return e;
-        if (n < e.sets.length) return { ...e, sets: e.sets.slice(0, n) };
-        const last = e.sets[e.sets.length - 1];
-        const extra = Array.from({ length: n - e.sets.length }, () => ({
-          id: uid(), weight: last?.weight ?? null, reps: last?.reps ?? null, warmup: false, done: false, edits: 0,
-        }));
-        return { ...e, sets: [...e.sets, ...extra] };
-      }),
+  /** Число рабочих подходов (разминка не трогается) */
+  const setWorkCount = (entryId: string, n: number) =>
+    patchEntry(entryId, (e) => {
+      const warm = e.sets.filter((s) => s.warmup);
+      const work = e.sets.filter((s) => !s.warmup);
+      if (n < 1) return e;
+      if (n <= work.length) return { ...e, sets: [...warm, ...work.slice(0, n)] };
+      const last = work[work.length - 1];
+      const extra = Array.from({ length: n - work.length }, () => ({
+        id: uid(), weight: last?.weight ?? null, reps: last?.reps ?? null, warmup: false, done: false, edits: 0,
+      }));
+      return { ...e, sets: [...warm, ...work, ...extra] };
     });
 
-  const toggleWarmup = (entryId: string) =>
-    save({
-      ...workout,
-      entries: workout.entries.map((e) => {
-        if (e.id !== entryId) return e;
-        if (e.sets[0]?.warmup) return { ...e, sets: e.sets.slice(1) };
-        const first = e.sets.find((s) => !s.warmup);
-        const w = first?.weight != null ? Math.round((first.weight * 0.5) / 2.5) * 2.5 : null;
-        return { ...e, sets: [{ id: uid(), weight: w, reps: 15, warmup: true, done: false, edits: 0 }, ...e.sets] };
-      }),
+  const setWarmup = (entryId: string, on: boolean) =>
+    patchEntry(entryId, (e) => {
+      const has = e.sets.some((s) => s.warmup);
+      if (on === has) return e;
+      if (!on) return { ...e, sets: e.sets.filter((s) => !s.warmup) };
+      const first = e.sets.find((s) => !s.warmup);
+      const w = first?.weight != null ? Math.round((first.weight * 0.5) / 2.5) * 2.5 : null;
+      return { ...e, sets: [{ id: uid(), weight: w, reps: 15, warmup: true, done: false, edits: 0 }, ...e.sets] };
     });
+
+  /** Вес на сегодня — для всех рабочих подходов */
+  const setWeight = (entryId: string, v: number | null) =>
+    patchEntry(entryId, (e) => ({ ...e, sets: e.sets.map((s) => (s.warmup ? s : { ...s, weight: v })) }));
 
   const menuEntry = workout.entries.find((e) => e.id === menuFor);
   const menuIdx = menuEntry ? workout.entries.indexOf(menuEntry) : -1;
@@ -76,122 +83,122 @@ export default function PlanScreen({ id }: { id: string }) {
     nav.replace({ name: 'session', id: workout.id });
   };
 
-  /** Вес на сегодня — для всех рабочих подходов */
-  const setWeight = (entryId: string, v: number | null) =>
-    save({
-      ...workout,
-      entries: workout.entries.map((e) => (e.id !== entryId ? e : { ...e, sets: e.sets.map((s) => (s.warmup ? s : { ...s, weight: v })) })),
-    });
+  const saveAndClose = () => {
+    save({ ...workout });
+    setSaved(true);
+    setTimeout(() => nav.back(), 450);
+  };
 
   return (
     <Page className="pb-40">
       <Navbar
-        title={`Черновик · ${workout.title}`}
-        subtitle={fmtDate(workout.date)}
-        left={<NavbarBackLink text="Тренировки" onClick={nav.back} />}
+        title={workout.title}
+        subtitle={`Черновик · ${fmtDate(workout.date)}`}
+        left={<NavbarBackLink text="Назад" onClick={nav.back} />}
+        right={<NavIconButton kind="check" label="Сохранить черновик" onClick={saveAndClose} />}
       />
 
-      <BlockTitle>Упражнения</BlockTitle>
-      {workout.entries.length > 0 ? (
-        <List strong inset>
-          {workout.entries.map((entry, i) => {
-            const ex = exById(entry.exerciseId);
-            if (!ex) return null;
-            const prev = findPrevious(workouts, ex.id, workout);
-            const work = entry.sets.filter((s) => !s.warmup).length;
-            const workSets = entry.sets.filter((s) => !s.warmup);
-            const workFirst = workSets[0];
-            const mixed = new Set(workSets.map((s) => s.weight)).size > 1;
-            const warm = entry.sets.some((s) => s.warmup);
-            return (
-              <ListItem
-                key={entry.id}
-                media={<span className="w-6 text-center text-black/35 dark:text-white/35 tabular-nums font-semibold">{i + 1}</span>}
-                title={<span className="font-medium">{ex.name}</span>}
-                after={
-                  <button aria-label="Действия" className="text-primary" onClick={() => setMenuFor(entry.id)}>
-                    <Icon name="ellipsis_circle" className="!text-[22px]" />
+      {workout.entries.map((entry, i) => {
+        const ex = exById(entry.exerciseId);
+        if (!ex) return null;
+        const prev = findPrevious(workouts, ex.id, workout);
+        const work = entry.sets.filter((s) => !s.warmup);
+        const warm = entry.sets.some((s) => s.warmup);
+        const first = work[0];
+        const mixed = new Set(work.map((s) => s.weight)).size > 1;
+        const rec = prev ? prev.entry.recommendation ?? recommend(prev.entry, ex) : null;
+        const canApply = !!rec && rec.weight != null && (rec.kind === 'increase' || rec.kind === 'decrease') && first?.weight !== rec.weight;
+        const weighted = !isRepsBased(ex);
+        return (
+          <section key={entry.id} className="mx-4 mb-4 rounded-[22px] bg-white dark:bg-[#1c1c1e] overflow-hidden">
+            {/* Заголовок карточки */}
+            <div className="flex items-start gap-3 px-4 pt-3.5 pb-3">
+              <span className="mt-0.5 w-6 h-6 rounded-full bg-primary/12 text-primary text-[13px] font-bold flex items-center justify-center tabular-nums">
+                {i + 1}
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="text-[17px] font-semibold leading-snug">{ex.name}</div>
+                <div className="text-[13px] text-black/45 dark:text-white/45 mt-0.5">
+                  {prev ? `${fmtDate(prev.workout.date)} · ${summaryLabel(prev.entry, ex)}` : 'Первый раз'}
+                </div>
+              </div>
+              <button aria-label="Действия" className="text-primary -mr-1 p-1" onClick={() => setMenuFor(entry.id)}>
+                <Icon name="ellipsis_circle" className="!text-[22px]" />
+              </button>
+            </div>
+
+            {/* Сигнал прошлого раза */}
+            {rec && (
+              <div
+                className={`mx-4 mb-3 px-3 py-2 rounded-xl flex items-center gap-2 text-[14px] ${
+                  rec.kind === 'increase'
+                    ? 'bg-green-500/10 text-green-700 dark:text-green-400'
+                    : rec.kind === 'decrease'
+                      ? 'bg-orange-500/10 text-orange-700 dark:text-orange-400'
+                      : 'bg-black/[0.04] dark:bg-white/[0.07] text-black/60 dark:text-white/60'
+                }`}
+              >
+                <Icon
+                  name={rec.kind === 'increase' ? 'arrow_up_circle_fill' : rec.kind === 'decrease' ? 'arrow_down_circle_fill' : 'equal_circle_fill'}
+                  className="!text-[16px] shrink-0"
+                />
+                <span className="flex-1 leading-snug">{rec.text}</span>
+                {canApply && (
+                  <button className="text-primary font-semibold shrink-0" onClick={() => setWeight(entry.id, rec.weight!)}>
+                    Применить
                   </button>
-                }
-                footer={
-                  <div className="mt-1 space-y-2">
-                    <div className="text-[13px]">
-                      {prev ? `Прошлый раз, ${fmtDate(prev.workout.date)}: ${summaryLabel(prev.entry, ex)}` : 'Первый раз'}
-                    </div>
-                    {(() => {
-                      const rec = prev ? prev.entry.recommendation ?? recommend(prev.entry, ex) : null;
-                      if (!rec) return null;
-                      const canApply = rec.weight != null && (rec.kind === 'increase' || rec.kind === 'decrease');
-                      return (
-                        <div className={`text-[13px] flex items-center gap-2 ${rec.kind === 'increase' ? 'text-green-700 dark:text-green-400' : rec.kind === 'decrease' ? 'text-orange-600 dark:text-orange-400' : ''}`}>
-                          <Icon name={rec.kind === 'increase' ? 'arrow_up_circle_fill' : rec.kind === 'decrease' ? 'arrow_down_circle_fill' : 'equal_circle_fill'} className="!text-[15px]" />
-                          <span className="flex-1">Сигнал: {rec.text}</span>
-                          {canApply && workFirst?.weight !== rec.weight && (
-                            <button className="text-primary font-semibold" onClick={() => setWeight(entry.id, rec.weight!)}>
-                              Применить
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })()}
-                    <div className="flex items-center gap-3">
-                      <Stepper
-                        small
-                        raised
-                        value={work}
-                        onMinus={() => work > 1 && setCount(entry.id, entry.sets.length - 1)}
-                        onPlus={() => setCount(entry.id, entry.sets.length + 1)}
-                      />
-                      <span className="text-[14px] text-black dark:text-white">
-                        {work} {work === 1 ? 'подход' : work < 5 ? 'подхода' : 'подходов'}
-                        {warm ? ' + разм.' : ''}
-                      </span>
-                      {!isRepsBased(ex) && (
-                        <div className="ml-auto w-[92px]">
-                          <NumInput
-                            label="Вес на сегодня"
-                            value={workFirst?.weight ?? null}
-                            placeholder="кг"
-                            onChange={(v) => setWeight(entry.id, v)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                    {!isRepsBased(ex) && (
-                      <div className="text-[12px] text-right -mt-1">
-                        вес{ex.twoDumbbells ? ' одной гантели' : ''}, кг{mixed ? ' · был разный по подходам' : ''}
-                      </div>
-                    )}
+                )}
+              </div>
+            )}
+
+            {/* Параметры */}
+            <div className="border-t border-black/10 dark:border-white/10">
+              <Row label="Подходы" sub={`${work.length} ${plural(work.length)}`}>
+                <IOSStepper label="Подходы" value={work.length} min={1} onChange={(n) => setWorkCount(entry.id, n)} />
+              </Row>
+              {weighted && (
+                <Row
+                  label={ex.twoDumbbells ? 'Вес одной гантели' : 'Вес'}
+                  sub={mixed ? `был разный: ${work.map((s) => (s.weight == null ? '—' : fmt(s.weight))).join(' / ')}` : 'на все рабочие подходы'}
+                >
+                  <div className="w-24 flex items-center gap-1.5">
+                    <NumInput label="Вес на сегодня" value={first?.weight ?? null} placeholder="—" onChange={(v) => setWeight(entry.id, v)} />
+                    <span className="text-[15px] text-black/45 dark:text-white/45">кг</span>
                   </div>
-                }
-              />
-            );
-          })}
-        </List>
-      ) : (
+                </Row>
+              )}
+              <Row label="Разминочный подход" last>
+                <IOSSwitch label="Разминочный подход" checked={warm} onChange={(v) => setWarmup(entry.id, v)} />
+              </Row>
+            </div>
+          </section>
+        );
+      })}
+
+      {!workout.entries.length && (
         <Block strong inset className="text-center">
-          <Muted>Выбери упражнения под настроение. Веса и повторы подставятся из прошлого раза — вводить их будешь по ходу.</Muted>
+          <Muted>Выбери упражнения под настроение. Веса и повторы подставятся из прошлого раза.</Muted>
         </Block>
       )}
 
-      <Block inset>
+      <div className="px-4">
         <Button large rounded tonal onClick={() => setPicker(true)}>
           <Icon name="plus" className="!text-[18px] mr-1.5" />
           Добавить упражнение
         </Button>
-      </Block>
+      </div>
 
-      <BlockTitle>Параметры</BlockTitle>
-      <List strong inset>
+      <SectionHeader title="Параметры" />
+      <List strong inset className="!mt-0">
         <ListInput label="Название" type="text" value={workout.title} onChange={(e: React.ChangeEvent<HTMLInputElement>) => save({ ...workout, title: e.target.value })} />
         <ListInput label="Дата" type="date" value={workout.date} onChange={(e: React.ChangeEvent<HTMLInputElement>) => e.target.value && save({ ...workout, date: e.target.value })} />
       </List>
       <List strong inset>
         <ListItem link chevron={false} title={<span className="text-red-500">Удалить черновик</span>} onClick={() => setConfirmDelete(true)} />
       </List>
-      <BlockFooter>Черновик сохраняется — можно собрать тренировку заранее и начать в зале.</BlockFooter>
+      <BlockFooter>Изменения сохраняются сразу. ✓ вверху — сохранить и вернуться к списку.</BlockFooter>
 
-      <div className="fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-gradient-to-t from-[#f2f2f7] via-[#f2f2f7] dark:from-black dark:via-black to-transparent">
+      <div className="fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-gradient-to-t from-[#efeff4] via-[#efeff4] dark:from-black dark:via-black to-transparent">
         <Button large rounded disabled={!workout.entries.length} onClick={start}>
           <Icon name="play_fill" className="!text-[18px] mr-1.5" />
           Начать тренировку
@@ -203,9 +210,6 @@ export default function PlanScreen({ id }: { id: string }) {
       <Actions opened={!!menuEntry} onBackdropClick={() => setMenuFor(null)}>
         <ActionsGroup>
           <ActionsLabel>{menuEntry && exById(menuEntry.exerciseId)?.name}</ActionsLabel>
-          <ActionsButton onClick={() => { if (menuEntry) toggleWarmup(menuEntry.id); setMenuFor(null); }}>
-            {menuEntry?.sets[0]?.warmup ? 'Убрать разминочный подход' : 'Добавить разминочный подход'}
-          </ActionsButton>
           <ActionsButton onClick={() => move(-1)} disabled={menuIdx <= 0}>Переместить выше</ActionsButton>
           <ActionsButton onClick={() => move(1)} disabled={menuIdx >= workout.entries.length - 1}>Переместить ниже</ActionsButton>
           <ActionsButton className="!text-red-500" onClick={() => { save({ ...workout, entries: workout.entries.filter((e) => e.id !== menuFor) }); setMenuFor(null); }}>
@@ -235,6 +239,9 @@ export default function PlanScreen({ id }: { id: string }) {
           </>
         }
       />
+      <Toast position="center" opened={saved}>
+        <div className="shrink flex items-center gap-2"><Icon name="checkmark_alt" className="!text-[16px]" /> Черновик сохранён</div>
+      </Toast>
     </Page>
   );
 }

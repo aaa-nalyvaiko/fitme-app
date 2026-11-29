@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link, List, ListItem, Navbar, Page, Popup, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
+import { List, ListItem, Navbar, Page, Popup, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
 import { fmtDate } from '../model/store';
 import { findPrevious } from '../logic/progress';
 import type { Exercise, Workout, Zone } from '../model/types';
 import { Icon, Muted } from './common';
+import { NavIconButton } from './ios';
 
 export default function ExercisePicker({
   opened, onClose, exercises, workout, workouts, onPick,
@@ -30,7 +31,7 @@ export default function ExercisePicker({
       <Page>
         <Navbar
           title="Упражнения"
-          right={<Link onClick={onClose}>Закрыть</Link>}
+          right={<NavIconButton kind="close" label="Закрыть" onClick={onClose} />}
           subnavbar={
             <Segmented strong>
               {(['Верх', 'Низ', 'Пресс', 'all'] as const).map((z) => (

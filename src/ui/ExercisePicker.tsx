@@ -7,7 +7,7 @@ import { Icon, Muted } from './common';
 import { NavIconButton } from './ios';
 
 export default function ExercisePicker({
-  opened, onClose, exercises, workout, workouts, onPick,
+  opened, onClose, exercises, workout, workouts, onPick, multi = false,
 }: {
   opened: boolean;
   onClose: () => void;
@@ -15,8 +15,11 @@ export default function ExercisePicker({
   workout: Workout;
   workouts: Workout[];
   onPick: (e: Exercise) => void;
+  /** Множественный выбор: попап не закрывается, повторный тап убирает упражнение */
+  multi?: boolean;
 }) {
-  const initial: Zone | 'all' = workout.title === 'Верх' || workout.title === 'Низ' ? workout.title : 'all';
+  const t = workout.title.toLowerCase();
+  const initial: Zone | 'all' = t.startsWith('верх') ? 'Верх' : t.startsWith('низ') ? 'Низ' : 'all';
   const [zone, setZone] = useState<Zone | 'all'>(initial);
   const [q, setQ] = useState('');
   const inWorkout = new Set(workout.entries.map((e) => e.exerciseId));
@@ -31,7 +34,13 @@ export default function ExercisePicker({
       <Page>
         <Navbar
           title="Упражнения"
-          right={<NavIconButton kind="close" label="Закрыть" onClick={onClose} />}
+          right={
+            multi ? (
+              <NavIconButton kind="check" label="Готово" onClick={onClose} />
+            ) : (
+              <NavIconButton kind="close" label="Закрыть" onClick={onClose} />
+            )
+          }
           subnavbar={
             <Segmented strong rounded>
               {(['Верх', 'Низ', 'Пресс', 'all'] as const).map((z) => (

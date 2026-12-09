@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { BlockFooter, Dialog, DialogButton, List, ListItem, Navbar, Page, Toast } from 'konsta/react';
-import { exportJSON, importJSON, resetAll, today, useStore } from '../model/store';
+import { exportJSON, importJSON, resetAll, selectTemplates, today, useStore } from '../model/store';
 import { followedIncrease } from '../logic/progress';
+import { templateAdherence } from '../logic/templates';
 import type { Workout } from '../model/types';
 import { Icon } from '../ui/common';
 import { SectionHeader } from '../ui/ios';
@@ -25,7 +26,7 @@ function useHypothesisMetrics(workouts: Workout[]) {
       if (followedIncrease(e.recommendation, next)) followed++;
     });
   });
-  return { ownWorkouts: own.length, sets: sets.length, oneTap, given, followed };
+  return { ownWorkouts: own.length, sets: sets.length, oneTap, given, followed, tpl: templateAdherence(workouts) };
 }
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
@@ -33,6 +34,7 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '�
 export default function DataScreen() {
   const workouts = useStore((d) => d.workouts);
   const exercises = useStore((d) => d.exercises);
+  const templates = useStore(selectTemplates);
   const m = useHypothesisMetrics(workouts);
   const file = useRef<HTMLInputElement>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -57,7 +59,7 @@ export default function DataScreen() {
     if (!f) return;
     try {
       const r = importJSON(await f.text());
-      flash(`Импортировано тренировок: ${r.workouts}`);
+      flash(`Импортировано тренировок: ${r.workouts}${r.templates ? `, шаблонов: ${r.templates}` : ''}`);
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Не удалось прочитать файл');
     }
@@ -73,6 +75,7 @@ export default function DataScreen() {
         <ListItem title="Тренировок в приложении" after={String(m.ownWorkouts)} />
         <ListItem title="Подходы одним тапом" footer="Отмечены галочкой без правки предзаполненных цифр" after={`${pct(m.oneTap, m.sets)} из ${m.sets}`} />
         <ListItem title="Рекомендации «повысить»" footer="Выполнено: в следующий раз взят рекомендованный вес" after={`${m.followed} из ${m.given}`} />
+        <ListItem title="Тренировки по шаблону без правок" footer="Состав упражнений не меняли. Низкая доля — шаблоны пора пересобрать" after={`${pct(m.tpl.unchanged, m.tpl.total)} из ${m.tpl.total}`} />
       </List>
       <BlockFooter>Считаются только тренировки, внесённые в приложении: импорт из Notion в метрики не попадает.</BlockFooter>
 
@@ -80,6 +83,7 @@ export default function DataScreen() {
       <List strong inset>
         <ListItem title="Всего тренировок" after={String(workouts.length)} />
         <ListItem title="Упражнений в справочнике" after={String(exercises.length)} />
+        <ListItem title="Шаблонов" after={String(templates.length)} />
         <ListItem link chevron={false} title="Экспорт в файл" media={<Icon name="arrow_up_doc" className="!text-[22px] text-primary" />} onClick={doExport} />
         <ListItem link chevron={false} title="Импорт из файла" footer="Бэкап FitMe или история из Notion" media={<Icon name="arrow_down_doc" className="!text-[22px] text-primary" />} onClick={() => file.current?.click()} />
       </List>
@@ -96,7 +100,7 @@ export default function DataScreen() {
         opened={confirmReset}
         onBackdropClick={() => setConfirmReset(false)}
         title="Стереть все данные?"
-        content="Удалятся все тренировки и правки справочника. Сначала сделай экспорт."
+        content="Удалятся все тренировки, шаблоны и правки справочника. Сначала сделай экспорт."
         buttons={
           <>
             <DialogButton onClick={() => setConfirmReset(false)}>Отмена</DialogButton>

@@ -78,6 +78,22 @@ export interface Workout {
   status?: 'planned' | 'active';
   /** Состояние экрана процесса, переживает перезагрузку */
   live?: LiveState;
+  /** Из какого шаблона собран черновик — снимок состава на момент сборки */
+  template?: TemplateRef;
+}
+
+/** Шаблон тренировки: только набор и порядок упражнений. Веса подставляются из прошлого раза */
+export interface WorkoutTemplate {
+  id: string;
+  name: string;
+  exerciseIds: string[];
+  createdAt: string;
+}
+
+export interface TemplateRef {
+  id: string;
+  name: string;
+  exerciseIds: string[];
 }
 
 export type LivePhase = 'ready' | 'set' | 'reps' | 'rest' | 'done';
@@ -98,4 +114,6 @@ export interface AppData {
   schemaVersion: 1;
   exercises: Exercise[];
   workouts: Workout[];
+  /** Необязательное поле: старые бэкапы без шаблонов остаются валидными */
+  templates?: WorkoutTemplate[];
 }

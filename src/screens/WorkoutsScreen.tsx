@@ -2,11 +2,13 @@ import { useState } from 'react';
 import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, Dialog, DialogButton, List, ListItem, Navbar, Page,
 } from 'konsta/react';
-import { deleteWorkout, fmtDate, getState, isActive, isPlanned, today, uid, upsertWorkout, useStore } from '../model/store';
+import {
+  deleteTemplate, deleteWorkout, draftFromTemplate, fmtDate, selectTemplates, getState, isActive, isPlanned, today, uid, upsertTemplate, upsertWorkout, useStore,
+} from '../model/store';
 import { useNav } from '../nav';
 import { compare } from '../logic/progress';
 import { startWorkout } from '../logic/session';
-import type { Workout } from '../model/types';
+import type { Workout, WorkoutTemplate } from '../model/types';
 import { Icon, Muted } from '../ui/common';
 import { NavIconButton, SectionHeader } from '../ui/ios';
 import Swipeable from '../ui/Swipeable';
@@ -43,6 +45,7 @@ export default function WorkoutsScreen() {
   const nav = useNav();
   const workouts = useStore((d) => d.workouts);
   const exercises = useStore((d) => d.exercises);
+  const templates = useStore(selectTemplates);
   const [chooser, setChooser] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState<Workout | null>(null);
@@ -63,6 +66,20 @@ export default function WorkoutsScreen() {
     upsertWorkout(w);
     setChooser(false);
     nav.push({ name: 'plan', id: w.id });
+  };
+
+  const fromTemplate = (tpl: WorkoutTemplate) => {
+    const w = draftFromTemplate(tpl, exercises, workouts, t);
+    upsertWorkout(w);
+    setChooser(false);
+    nav.push({ name: 'plan', id: w.id });
+  };
+
+  const newTemplate = () => {
+    const tpl: WorkoutTemplate = { id: uid(), name: '', exerciseIds: [], createdAt: new Date().toISOString() };
+    upsertTemplate(tpl);
+    setChooser(false);
+    nav.push({ name: 'template', id: tpl.id });
   };
 
   const start = (d: Workout) => {
@@ -126,6 +143,30 @@ export default function WorkoutsScreen() {
         </Block>
       )}
 
+      {/* ── Шаблоны */}
+      <SectionHeader title="Шаблоны" action={{ label: 'Новый', onClick: newTemplate }} />
+      {templates.length ? (
+        <List strong inset>
+          {templates.map((tpl) => (
+            <Swipeable key={tpl.id} onAction={() => deleteTemplate(tpl.id)}>
+              <ListItem
+                component="div"
+                link
+                onClick={() => nav.push({ name: 'template', id: tpl.id })}
+                media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(tpl.name)}`} />}
+                title={tpl.name || 'Без названия'}
+                subtitle={tpl.exerciseIds.length ? tpl.exerciseIds.map(exName).join(', ') : 'пусто'}
+                after={`${tpl.exerciseIds.length} упр.`}
+              />
+            </Swipeable>
+          ))}
+        </List>
+      ) : (
+        <Block strong inset>
+          <Muted className="text-[15px]">Сохрани постоянные тренировки как шаблоны — черновик на день соберётся в один тап, а веса подставятся из прошлого раза.</Muted>
+        </Block>
+      )}
+
       {/* ── История: календарь */}
       <SectionHeader title="История" />
       <Block strong inset>
@@ -162,9 +203,19 @@ export default function WorkoutsScreen() {
         </List>
       )}
 
-      <Actions opened={chooser} onBackdropClick={() => setChooser(false)}>
+      <Actions className="!z-50" opened={chooser} onBackdropClick={() => setChooser(false)}>
+        {templates.some((x) => x.exerciseIds.length) && (
+          <ActionsGroup>
+            <ActionsLabel>Из шаблона</ActionsLabel>
+            {templates.filter((x) => x.exerciseIds.length).map((tpl) => (
+              <ActionsButton key={tpl.id} onClick={() => fromTemplate(tpl)}>
+                {tpl.name || 'Без названия'}
+              </ActionsButton>
+            ))}
+          </ActionsGroup>
+        )}
         <ActionsGroup>
-          <ActionsLabel>Новый черновик</ActionsLabel>
+          <ActionsLabel>Пустой черновик</ActionsLabel>
           <ActionsButton onClick={() => newDraft('Верх')}>Верх</ActionsButton>
           <ActionsButton onClick={() => newDraft('Низ')}>Низ</ActionsButton>
           <ActionsButton onClick={() => newDraft('Тренировка')}>Другое</ActionsButton>

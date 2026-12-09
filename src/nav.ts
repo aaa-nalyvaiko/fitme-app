@@ -9,6 +9,7 @@ export type Route =
   | { name: 'session'; id: string }
   | { name: 'summary'; id: string }
   | { name: 'exercises' }
+  | { name: 'template'; id: string }
   | { name: 'stats' }
   | { name: 'exercise'; id: string }
   | { name: 'data' };

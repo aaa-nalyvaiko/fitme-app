@@ -3,7 +3,8 @@ import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, Button, Dialog, DialogButton,
   List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Toast,
 } from 'konsta/react';
-import { buildEntry, deleteWorkout, fmtDate, isActive, today, uid, upsertWorkout, useStore } from '../model/store';
+import { buildEntry, deleteWorkout, fmtDate, isActive, today, uid, upsertTemplate, upsertWorkout, useStore } from '../model/store';
+import { differsFrom, exerciseIdsOf } from '../logic/templates';
 import { useNav } from '../nav';
 import { findPrevious, fmt, isRepsBased, recommend, summaryLabel } from '../logic/progress';
 import { startWorkout } from '../logic/session';
@@ -26,6 +27,8 @@ export default function PlanScreen({ id }: { id: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [tplToast, setTplToast] = useState<string | null>(null);
+  const sourceTemplate = useStore((d) => (workout?.template ? d.templates?.find((t) => t.id === workout.template!.id) : undefined));
   const otherActive = workouts.some((w) => w.id !== id && isActive(w));
 
   if (!workout) return null;
@@ -83,6 +86,30 @@ export default function PlanScreen({ id }: { id: string }) {
     save(startWorkout({ ...workout, date: today() }));
     nav.replace({ name: 'session', id: workout.id });
   };
+
+  const flashTpl = (text: string) => {
+    setTplToast(text);
+    setTimeout(() => setTplToast(null), 1800);
+  };
+
+  /** Новый шаблон из текущего состава. Черновик привязывается к нему */
+  const saveAsTemplate = () => {
+    const tpl = { id: uid(), name: workout.title, exerciseIds: exerciseIdsOf(workout), createdAt: new Date().toISOString() };
+    upsertTemplate(tpl);
+    save({ ...workout, template: { id: tpl.id, name: tpl.name, exerciseIds: tpl.exerciseIds } });
+    flashTpl(`Шаблон «${tpl.name}» создан`);
+  };
+
+  /** Перенести сегодняшние правки состава в исходный шаблон */
+  const updateTemplate = () => {
+    if (!sourceTemplate) return;
+    const exerciseIds = exerciseIdsOf(workout);
+    upsertTemplate({ ...sourceTemplate, exerciseIds });
+    save({ ...workout, template: { id: sourceTemplate.id, name: sourceTemplate.name, exerciseIds } });
+    flashTpl(`Шаблон «${sourceTemplate.name}» обновлён`);
+  };
+
+  const changedVsTemplate = !!sourceTemplate && differsFrom(workout, sourceTemplate);
 
   const saveAndClose = () => {
     save({ ...workout });
@@ -196,6 +223,31 @@ export default function PlanScreen({ id }: { id: string }) {
         <ListInput label="Название" type="text" value={workout.title} onChange={(e: React.ChangeEvent<HTMLInputElement>) => save({ ...workout, title: e.target.value })} />
         <ListInput label="Дата" type="date" value={workout.date} onChange={(e: React.ChangeEvent<HTMLInputElement>) => e.target.value && save({ ...workout, date: e.target.value })} />
       </List>
+      <SectionHeader title="Шаблон" />
+      <List strong inset className="!mt-0">
+        {sourceTemplate && (
+          <ListItem
+            title={sourceTemplate.name || 'Без названия'}
+            subtitle={changedVsTemplate ? 'Состав сегодня отличается от шаблона' : 'Состав как в шаблоне'}
+            after={<Icon name="doc_on_doc" className="!text-[18px] text-black/35 dark:text-white/35" />}
+          />
+        )}
+        {changedVsTemplate && (
+          <ListItem link chevron={false} title={<span className="text-primary">Обновить шаблон по этому черновику</span>} onClick={updateTemplate} />
+        )}
+        <ListItem
+          link
+          chevron={false}
+          title={<span className={workout.entries.length ? 'text-primary' : 'text-black/30 dark:text-white/30'}>Сохранить как новый шаблон</span>}
+          onClick={() => workout.entries.length && saveAsTemplate()}
+        />
+      </List>
+      <BlockFooter>
+        {sourceTemplate
+          ? 'Правки здесь касаются только этого дня. Чтобы они стали постоянными — обнови шаблон.'
+          : 'Шаблон запомнит упражнения и их порядок. Веса каждый раз берутся из прошлого раза.'}
+      </BlockFooter>
+
       <List strong inset>
         <ListItem link chevron={false} title={<span className="text-red-500">Удалить черновик</span>} onClick={() => setConfirmDelete(true)} />
       </List>
@@ -242,6 +294,9 @@ export default function PlanScreen({ id }: { id: string }) {
           </>
         }
       />
+      <Toast position="center" opened={!!tplToast}>
+        <div className="shrink flex items-center gap-2"><Icon name="checkmark_alt" className="!text-[16px]" /> {tplToast}</div>
+      </Toast>
       <Toast position="center" opened={saved}>
         <div className="shrink flex items-center gap-2"><Icon name="checkmark_alt" className="!text-[16px]" /> Черновик сохранён</div>
       </Toast>

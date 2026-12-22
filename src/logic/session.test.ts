@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { addSetHere, ensureLive, beginSet, endRest, endSet, nextPosition, saveSet, skipExercise, startWorkout } from './session';
+import { describe, expect, it, vi } from 'vitest';
+import { addSetHere, ensureLive, beginSet, endRest, endSet, nextPosition, saveSet, skipExercise, startWorkout, switchTarget, SWITCH_SEC } from './session';
 import type { Exercise, Workout } from '../model/types';
 
 const ex = (id: string, restSec?: number): Exercise => ({
@@ -63,5 +63,64 @@ describe('session', () => {
     const w = plan();
     w.entries.forEach((e) => e.sets.forEach((s) => (s.done = true)));
     expect(nextPosition(w, null)).toBeNull();
+  });
+});
+
+describe('сет', () => {
+  const superset = (): Workout => ({
+    ...plan(),
+    entries: [
+      { id: 'a', exerciseId: 'A', note: '', superset: 's', sets: [{ ...set('aw'), warmup: true }, set('a1'), set('a2'), set('a3')] },
+      { id: 'b', exerciseId: 'B', note: '', superset: 's', sets: [set('b1'), set('b2')] },
+      { id: 'c', exerciseId: 'C', note: '', sets: [set('c1')] },
+    ],
+  });
+  const doSet = (w: Workout) => saveSet(endSet(w.live!.phase === 'set' ? w : beginSet(w), true), 25, 10, false, exs);
+  const at = (w: Workout) => w.entries[w.live!.entryIdx].sets[w.live!.setIdx].id;
+
+  it('разминка отдельно, дальше круги А1 Б1 → отдых → А2 Б2 → отдых → А3, потом следующее упражнение', () => {
+    let w = startWorkout(superset());
+    const log: string[] = [];
+    for (let k = 0; k < 7; k++) {
+      const id = at(w);
+      w = doSet(w);
+      if (w.live!.phase === 'done') {
+        log.push(`${id} конец`);
+        break;
+      }
+      log.push(`${id} ${w.live!.switching ? 'смена' : `отдых ${w.live!.restTotal}`}`);
+      w = endRest(w);
+    }
+    expect(log).toEqual(['aw отдых 90', 'a1 смена', 'b1 отдых 90', 'a2 смена', 'b2 отдых 90', 'a3 отдых 90', 'c1 конец']);
+  });
+
+  it('после смены подход стартует сам, после отдыха — ждёт', () => {
+    let w = endRest(doSet(startWorkout(superset()))); // разминка
+    expect(w.live!.phase).toBe('ready');
+    expect(switchTarget(w)).toEqual({ entryIdx: 1, setIdx: 0 });
+    w = doSet(w);
+    expect(w.live).toMatchObject({ phase: 'rest', switching: true, restTotal: SWITCH_SEC, entryIdx: 1 });
+    w = endRest(w);
+    expect(w.live).toMatchObject({ phase: 'set', entryIdx: 1, setIdx: 0 });
+    expect(switchTarget(w)).toBeNull();
+    w = endRest(doSet(w));
+    expect(w.live).toMatchObject({ phase: 'ready', entryIdx: 0, setIdx: 2 });
+    expect(w.live!.switching).toBeUndefined();
+  });
+
+  it('30 секунд идут с конца подхода: долгий ввод повторов — следующий подход сразу', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime('2026-12-22T10:00:00Z');
+      const w = endSet(beginSet(endRest(doSet(startWorkout(superset())))), true);
+      vi.setSystemTime('2026-12-22T10:00:12Z');
+      expect(saveSet(w, 25, 10, false, exs).live).toMatchObject({ phase: 'rest', phaseStartedAt: '2026-12-22T10:00:00.000Z' });
+      vi.setSystemTime('2026-12-22T10:00:41Z');
+      const late = saveSet(w, 25, 10, false, exs);
+      expect(late.live).toMatchObject({ phase: 'set', entryIdx: 1, phaseStartedAt: '2026-12-22T10:00:41.000Z' });
+      expect(late.entries[0].sets[1].restSec).toBe(41);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

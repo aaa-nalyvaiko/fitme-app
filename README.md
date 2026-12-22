@@ -67,6 +67,7 @@ An iOS-style PWA (Konsta UI, iOS theme). To install on iPhone: Safari → Share 
 - **Planned workouts:** exercises picked by mood, set count carried over from last time, warm-up sets, ordering.
 - **Planning:** the home screen shows today's planned workout; the calendar marks planned days with an outlined dot. Overdue workouts stay on their original day and can be moved to today.
 - **Templates and favorites:** star templates and exercises, then filter by favorites when planning a workout or picking exercises.
+- **Supersets:** link neighbouring exercises in a plan or template. Sets alternate without rest: 30 s to get into position, then the next set starts by itself; full rest comes after the round.
 - **Workout flow:** one set per screen → set stopwatch → rep entry (prefilled) → rest countdown with sound and ±15 s → next set or exercise. The screen stays awake; timers run from timestamps and survive the app being backgrounded.
 - **Overview:** a table of all sets for quick edits, prefilled from last time.
 - **Per-set weight and reps**, warm-up sets (tap the set number → "Р"), two dumbbells (weight of one, doubled in calculations), bodyweight exercises tracked by reps.
@@ -82,7 +83,7 @@ An iOS-style PWA (Konsta UI, iOS theme). To install on iPhone: Safari → Share 
 - Volume = Σ weight × reps over working sets (for bodyweight: Σ reps).
 - e1RM = weight × (1 + reps / 30), from the best set (Epley formula).
 - Progress: at least one measure went up and none went down. Regression: something went down and nothing went up. Otherwise stable.
-- If the exercise came later in the workout than last time, a regression isn't counted.
+- If the exercise came later in the workout than last time, a regression isn't counted. The same applies when it has just been moved into a superset.
 - Recommendation: all sets at the top of the rep range → +step; most below the bottom → −step; otherwise hold.
 
 ## Development

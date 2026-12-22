@@ -5,11 +5,13 @@ import {
 } from 'konsta/react';
 import { buildEntry, deleteWorkout, finishWorkout, fmtDate, uid, upsertWorkout, useStore } from '../model/store';
 import ExercisePicker from '../ui/ExercisePicker';
+import SetActions from '../ui/SetActions';
+import { applyGroups, groupsOf, inSuperset, moveInSets } from '../logic/supersets';
 import { useNav } from '../nav';
 import { compare, findPrevious, fmt, isRepsBased, load, summaryLabel } from '../logic/progress';
 import { VerdictBadge } from '../ui/common';
 import type { Exercise, Workout, WorkoutEntry, WorkoutSet } from '../model/types';
-import { Icon, Muted, NumInput } from '../ui/common';
+import { Icon, Muted, NumInput, SetTag } from '../ui/common';
 import { NavIconButton, SectionHeader } from '../ui/ios';
 
 export default function WorkoutScreen({ id }: { id: string }) {
@@ -53,14 +55,11 @@ export default function WorkoutScreen({ id }: { id: string }) {
     nav.push({ name: 'summary', id: workout.id });
   };
 
+  const groups = groupsOf(workout.entries);
   const menuEntry = workout.entries.find((e) => e.id === menuFor);
   const menuIdx = menuEntry ? workout.entries.indexOf(menuEntry) : -1;
   const move = (dir: -1 | 1) => {
-    const arr = [...workout.entries];
-    const j = menuIdx + dir;
-    if (j < 0 || j >= arr.length) return;
-    [arr[menuIdx], arr[j]] = [arr[j], arr[menuIdx]];
-    save({ ...workout, entries: arr });
+    save({ ...workout, entries: moveInSets(workout.entries, groups, menuIdx, dir) });
     setMenuFor(null);
   };
 
@@ -184,6 +183,7 @@ export default function WorkoutScreen({ id }: { id: string }) {
           <ActionsButton onClick={() => move(1)} disabled={menuIdx >= workout.entries.length - 1}>
             Переместить ниже
           </ActionsButton>
+          <SetActions groups={groups} idx={menuIdx} onChange={(g) => { save({ ...workout, entries: applyGroups(workout.entries, g) }); setMenuFor(null); }} />
           <ActionsButton
             onClick={() => {
               if (menuEntry) setEntry(menuEntry.id, (e) => ({ ...e, sets: e.sets.slice(0, -1) }));
@@ -309,6 +309,7 @@ function EntryCard({
           <div className="text-[17px] font-semibold leading-snug">
             <span className="text-black/35 dark:text-white/35 mr-1.5 tabular-nums">{index + 1}</span>
             {ex.name}
+            {inSuperset(groupsOf(workout.entries), index) && <SetTag className="ml-2" />}
           </div>
           <div className="text-[13px] mt-0.5">
             {prev ? (
@@ -415,6 +416,7 @@ function ReadEntry({ index, entry, ex, workout, workouts }: { index: number; ent
         <div className="flex-1 text-[17px] font-semibold leading-snug">
           <span className="text-black/35 dark:text-white/35 mr-1.5 tabular-nums">{index + 1}</span>
           {ex.name}
+          {inSuperset(groupsOf(workout.entries), index) && <SetTag className="ml-2" />}
         </div>
         <VerdictBadge v={c.verdict} withLabel />
       </div>

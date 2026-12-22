@@ -61,6 +61,8 @@ export interface WorkoutEntry {
   exerciseId: string;
   note: string;
   sets: WorkoutSet[];
+  /** Метка сета: соседние упражнения с одной меткой делаются подряд, без отдыха (logic/supersets) */
+  superset?: string;
   /** Рекомендация, зафиксированная при завершении тренировки */
   recommendation?: Recommendation;
 }
@@ -93,6 +95,8 @@ export interface WorkoutTemplate {
   name: string;
   exerciseIds: string[];
   createdAt: string;
+  /** Сеты: id упражнения → метка */
+  supersets?: Record<string, string>;
   favorite?: boolean;
 }
 
@@ -100,6 +104,7 @@ export interface TemplateRef {
   id: string;
   name: string;
   exerciseIds: string[];
+  supersets?: Record<string, string>;
 }
 
 export type LivePhase = 'ready' | 'set' | 'reps' | 'rest' | 'done';
@@ -112,6 +117,8 @@ export interface LiveState {
   phaseStartedAt: string;
   /** Длительность текущего отдыха, сек */
   restTotal?: number;
+  /** Смена упражнения внутри сета: по окончании подход стартует сам */
+  switching?: boolean;
   /** Подход, после которого идёт отдых — чтобы записать фактический отдых */
   restAfter?: { entryIdx: number; setIdx: number };
 }

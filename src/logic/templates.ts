@@ -1,12 +1,8 @@
 import type { Workout, WorkoutTemplate } from '../model/types';
+import { shapeOf, signature } from './supersets';
 
-/** Упражнения тренировки в порядке выполнения, без повторов */
-export const exerciseIdsOf = (w: Workout): string[] => [...new Set(w.entries.map((e) => e.exerciseId))];
-
-const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
-
-/** Отличается ли состав/порядок тренировки от шаблона */
-export const differsFrom = (w: Workout, t: Pick<WorkoutTemplate, 'exerciseIds'>) => !sameList(exerciseIdsOf(w), t.exerciseIds);
+/** Отличается ли состав, порядок или сеты тренировки от шаблона */
+export const differsFrom = (w: Workout, t: Pick<WorkoutTemplate, 'exerciseIds' | 'supersets'>) => signature(shapeOf(w)) !== signature(t);
 
 /**
  * Метрика гипотезы «шаблоны экономят ввод»: доля завершённых тренировок по шаблону,
@@ -20,11 +16,3 @@ export function templateAdherence(workouts: Workout[]) {
 
 /** Убрать/добавить упражнение в списке шаблона */
 export const toggleId = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
-
-export function moveId(ids: string[], idx: number, dir: -1 | 1): string[] {
-  const j = idx + dir;
-  if (j < 0 || j >= ids.length) return ids;
-  const arr = [...ids];
-  [arr[idx], arr[j]] = [arr[j], arr[idx]];
-  return arr;
-}

@@ -190,12 +190,12 @@ export function emptyPlan(title: string, date: string): Workout {
 export function planFromTemplate(t: WorkoutTemplate, exercises: Exercise[], workouts: Workout[], date: string): Workout {
   const w: Workout = {
     ...emptyPlan(t.name || 'Тренировка', date),
-    template: { id: t.id, name: t.name, exerciseIds: [...t.exerciseIds] },
+    template: { id: t.id, name: t.name, exerciseIds: [...t.exerciseIds], supersets: t.supersets },
   };
   const entries = t.exerciseIds
     .map((id) => exercises.find((e) => e.id === id))
     .filter((e): e is Exercise => !!e)
-    .map((ex) => buildEntry(ex, workouts, w));
+    .map((ex) => ({ ...buildEntry(ex, workouts, w), superset: t.supersets?.[ex.id] }));
   return { ...w, entries };
 }
 

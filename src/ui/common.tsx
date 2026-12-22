@@ -23,6 +23,15 @@ export function VerdictBadge({ v, withLabel = false }: { v: Verdict; withLabel?:
   );
 }
 
+/** Метка сета у упражнения */
+export function SetTag({ className = '' }: { className?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-1 align-middle text-primary text-[13px] font-semibold ${className}`}>
+      <Icon name="link" className="!text-[13px]" /> Сет
+    </span>
+  );
+}
+
 export function Muted({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <span className={`text-black/45 dark:text-white/45 ${className}`}>{children}</span>;
 }

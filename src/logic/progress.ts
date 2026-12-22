@@ -1,5 +1,6 @@
 // Логика прогресса. Чистые функции без UI — переносятся в SwiftUI один к одному.
 import type { Exercise, Recommendation, Workout, WorkoutEntry, WorkoutSet } from '../model/types';
+import { groupsOf, inSuperset } from './supersets';
 
 export type Verdict = 'progress' | 'stable' | 'regress' | 'first' | 'nodata';
 
@@ -94,7 +95,9 @@ export interface Comparison {
   dBest: number;
   /** Упражнение стояло позже, чем в прошлый раз — сравнение неточное */
   orderShift: { now: number; before: number } | null;
-  /** Регресс смягчён до «стабильно» из-за порядка */
+  /** Сейчас упражнение в сете, а в прошлый раз было отдельно */
+  setShift: boolean;
+  /** Регресс смягчён до «стабильно» из-за порядка или сета */
   softened: boolean;
 }
 
@@ -105,7 +108,7 @@ const EPS = 0.05;
  *  ⬆️ прогресс — вырос объём или лучший подход, и ничего не упало;
  *  ⬇️ регресс — упал объём или лучший подход, и ничего не выросло;
  *  = стабильно — всё на месте или одно выросло, а другое упало.
- * Если упражнение стояло в тренировке позже, чем в прошлый раз, регресс не засчитывается.
+ * Если упражнение стояло в тренировке позже, чем в прошлый раз, или впервые попало в сет, регресс не засчитывается.
  */
 export function compare(
   workouts: Workout[],
@@ -116,7 +119,7 @@ export function compare(
   const curr = metrics(entry, ex);
   const prevRef = findPrevious(workouts, entry.exerciseId, workout);
   const prev = prevRef ? metrics(prevRef.entry, ex) : null;
-  const base: Comparison = { verdict: 'nodata', curr, prev, prevRef, dVolume: 0, dBest: 0, orderShift: null, softened: false };
+  const base: Comparison = { verdict: 'nodata', curr, prev, prevRef, dVolume: 0, dBest: 0, orderShift: null, setShift: false, softened: false };
   if (!curr) return base;
   if (!prev) return { ...base, verdict: 'first' };
 
@@ -128,12 +131,14 @@ export function compare(
 
   const nowOrder = workout.entries.findIndex((e) => e.id === entry.id);
   const orderShift = prevRef && nowOrder > prevRef.order ? { now: nowOrder + 1, before: prevRef.order + 1 } : null;
+  const inSet = (w: Workout, i: number) => inSuperset(groupsOf(w.entries), i);
+  const setShift = !!prevRef && inSet(workout, nowOrder) && !inSet(prevRef.workout, prevRef.order);
   let softened = false;
-  if (verdict === 'regress' && orderShift) {
+  if (verdict === 'regress' && (orderShift || setShift)) {
     verdict = 'stable';
     softened = true;
   }
-  return { verdict, curr, prev, prevRef, dVolume, dBest, orderShift, softened };
+  return { verdict, curr, prev, prevRef, dVolume, dBest, orderShift, setShift, softened };
 }
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','));

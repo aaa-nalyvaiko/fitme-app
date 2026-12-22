@@ -1,17 +1,18 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, Button, Dialog, DialogButton,
   List, ListInput, ListItem, Navbar, NavbarBackLink, Page,
 } from 'konsta/react';
-import { deleteTemplate, getState, planFromTemplate, uid, upsertTemplate, upsertWorkout, useStore } from '../model/store';
+import { deleteTemplate, getState, planFromTemplate, upsertTemplate, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { toggleId } from '../logic/templates';
-import { moveInSets, packGroups, runAt, templateGroups, toggleLink, withIds } from '../logic/supersets';
+import { inSuperset, moveInSets, packGroups, templateGroups, withIds } from '../logic/supersets';
+import SetActions from '../ui/SetActions';
 import type { Exercise, Workout, WorkoutTemplate } from '../model/types';
 import ExercisePicker from '../ui/ExercisePicker';
 import PlanDateDialog from '../ui/PlanDateDialog';
 import Swipeable from '../ui/Swipeable';
-import { Icon, Muted } from '../ui/common';
+import { Icon, Muted, SetTag } from '../ui/common';
 import { IOSSwitch, NavIconButton, SectionHeader } from '../ui/ios';
 
 /** Пустой шаблон при выходе с экрана удаляется — не копим мусор */
@@ -72,8 +73,7 @@ export default function TemplateScreen({ id }: { id: string }) {
           {ids.map((eid, i) => {
             const ex = exById(eid);
             return (
-              <Fragment key={eid}>
-              <Swipeable onAction={() => save(withIds(template, ids.filter((x) => x !== eid)))}>
+              <Swipeable key={eid} onAction={() => save(withIds(template, ids.filter((x) => x !== eid)))}>
                 <ListItem
                   component="div"
                   media={
@@ -82,7 +82,7 @@ export default function TemplateScreen({ id }: { id: string }) {
                     </span>
                   }
                   title={ex ? ex.name : <Muted>Упражнение удалено</Muted>}
-                  subtitle={ex ? <>{ex.muscles.join(', ')}{ex.archived ? ' · в архиве' : ''}</> : undefined}
+                  subtitle={ex ? <>{inSuperset(groups, i) && <SetTag className="mr-2" />}{ex.muscles.join(', ')}{ex.archived ? ' · в архиве' : ''}</> : undefined}
                   after={
                     <button aria-label="Действия" className="text-primary p-1" onClick={() => setMenuIdx(i)}>
                       <Icon name="ellipsis_circle" className="!text-[22px]" />
@@ -90,13 +90,6 @@ export default function TemplateScreen({ id }: { id: string }) {
                   }
                 />
               </Swipeable>
-              {i < ids.length - 1 && (
-                <SetLink
-                  linked={runAt(groups, i)[1] > i}
-                  onToggle={() => save({ ...template, supersets: packGroups(ids, toggleLink(groups, i, uid())) })}
-                />
-              )}
-              </Fragment>
             );
           })}
         </List>
@@ -131,7 +124,7 @@ export default function TemplateScreen({ id }: { id: string }) {
         <ListItem link chevron={false} title={<span className="text-red-500">Удалить шаблон</span>} onClick={() => setConfirmDelete(true)} />
       </List>
       <BlockFooter>
-        Название начни с «Верх» или «Низ» — так тренировка получит цвет в календаре. Правки в запланированной тренировке шаблон не трогают.
+        Чтобы собрать сет, нажми ⋯ у упражнения → «Объединить в сет со следующим». Название начни с «Верх» или «Низ» — так тренировка получит цвет в календаре. Правки в запланированной тренировке шаблон не трогают.
       </BlockFooter>
 
       <div className="fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-gradient-to-t from-[#efeff4] via-[#efeff4] dark:from-black dark:via-black to-transparent">
@@ -163,6 +156,7 @@ export default function TemplateScreen({ id }: { id: string }) {
           >
             Переместить ниже
           </ActionsButton>
+          <SetActions groups={groups} idx={menuIdx ?? -1} onChange={(g) => { save({ ...template, supersets: packGroups(ids, g) }); setMenuIdx(null); }} />
           <ActionsButton className="!text-red-500" onClick={() => { save(withIds(template, ids.filter((_, i) => i !== menuIdx))); setMenuIdx(null); }}>
             Убрать из шаблона
           </ActionsButton>
@@ -187,25 +181,5 @@ export default function TemplateScreen({ id }: { id: string }) {
         }
       />
     </Page>
-  );
-}
-
-/** Связка между соседними упражнениями: тап объединяет в сет или разъединяет */
-function SetLink({ linked, onToggle }: { linked: boolean; onToggle: () => void }) {
-  return (
-    <li className="list-none border-b border-black/10 dark:border-white/10">
-      <button
-        aria-pressed={linked}
-        aria-label={linked ? 'Разъединить сет' : 'Объединить в сет'}
-        onClick={onToggle}
-        className={`w-full h-10 pl-4 pr-4 flex items-center gap-4 text-left text-[14px] font-semibold active:opacity-60 ${
-          linked ? 'bg-primary/10 text-primary' : 'text-black/45 dark:text-white/45'
-        }`}
-      >
-        <span className="w-6 flex justify-center"><Icon name={linked ? 'link' : 'plus'} className="!text-[16px]" /></span>
-        <span className="flex-1">{linked ? 'Сет — подряд, без отдыха' : 'Объединить в сет'}</span>
-        {linked && <Icon name="xmark" className="!text-[14px]" />}
-      </button>
-    </li>
   );
 }

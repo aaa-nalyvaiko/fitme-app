@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linkNext, moveInSets, packGroups, runAt, shapeOf, signature, toggleLink, unlink, withIds } from './supersets';
+import { linkNext, moveInSets, runAt, shapeOf, signature, unlink, withIds } from './supersets';
 import type { Workout } from '../model/types';
 
 const u = undefined;
@@ -13,13 +13,6 @@ describe('сеты', () => {
   });
   it('разъединяет сет целиком, соседний не трогает', () => {
     expect(unlink(['a', 'a', 'b', 'b'], 1)).toEqual([u, u, 'b', 'b']);
-  });
-  it('связка между соседями: объединяет, а в тройке режет только в этом месте', () => {
-    expect(toggleLink([u, u, u], 1, 's')).toEqual([u, 's', 's']);
-    const cut = toggleLink(['s', 's', 's'], 1, 'n');
-    expect(signature({ exerciseIds: ['A', 'B', 'C'], supersets: packGroups(['A', 'B', 'C'], cut) })).toBe('A+B|C');
-    const apart = toggleLink(['s', 's'], 0, 'n');
-    expect(packGroups(['A', 'B'], apart)).toBeUndefined();
   });
   it('одиночная метка — не сет', () => {
     expect(runAt(['a', u], 0)).toEqual([0, 0]);

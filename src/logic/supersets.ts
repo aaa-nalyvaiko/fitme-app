@@ -33,6 +33,12 @@ export function unlink(groups: Groups, i: number): Groups {
   return groups.map((g, k) => (k >= a && k <= b ? undefined : g));
 }
 
+/** Связь между позициями i и i+1: есть — разрезать сет в этом месте, нет — объединить */
+export function toggleLink(groups: Groups, i: number, id: string): Groups {
+  const [, b] = runAt(groups, i);
+  return b > i ? groups.map((g, k) => (k > i && k <= b ? id : g)) : linkNext(groups, i, id);
+}
+
 /** Перемещение: внутри сета меняются местами упражнения, на его краю сет едет целиком и не распадается */
 export function moveInSets<T>(items: T[], groups: Groups, i: number, dir: -1 | 1): T[] {
   const j = i + dir;

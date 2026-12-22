@@ -1,5 +1,6 @@
 import { Block, List, ListItem, Navbar, NavbarBackLink, Page } from 'konsta/react';
 import { deleteTemplate, selectTemplates, uid, upsertTemplate, useStore } from '../model/store';
+import { favoritesFirst } from '../logic/groups';
 import { useNav } from '../nav';
 import { Muted } from '../ui/common';
 import { FavButton, NavIconButton } from '../ui/ios';
@@ -8,7 +9,7 @@ import Swipeable from '../ui/Swipeable';
 /** Все шаблоны тренировок */
 export default function TemplatesScreen() {
   const nav = useNav();
-  const templates = useStore(selectTemplates);
+  const templates = favoritesFirst(useStore(selectTemplates));
   const exercises = useStore((d) => d.exercises);
   const exName = (id: string) => exercises.find((e) => e.id === id)?.name ?? '—';
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Checkbox, List, ListInput, ListItem, Navbar, Page, Popup } from 'konsta/react';
+import { BlockFooter, Checkbox, List, ListInput, ListItem, Navbar, Page, Popup } from 'konsta/react';
 import { uid, upsertExercise } from '../model/store';
 import type { Equipment, Exercise, Zone } from '../model/types';
 import { EQUIPMENT, MUSCLES } from '../data/exercises';
@@ -89,6 +89,7 @@ export default function ExerciseEditor({
             />
           ))}
         </List>
+        <BlockFooter>{e.muscles.length ? `Основная — ${e.muscles[0]}: по ней упражнение попадает в группу. ` : ''}Основной считается та, что отмечена первой.</BlockFooter>
 
         <SectionHeader title="Техника" />
         <List strong inset>

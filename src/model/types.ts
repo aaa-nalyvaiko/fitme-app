@@ -29,6 +29,10 @@ export interface Exercise {
   archived: boolean;
   /** Отдых после подхода, сек. По умолчанию 90 */
   restSec?: number;
+  /** Делается на каждую сторону отдельно. Не задано — определяем по названию (logic/sides) */
+  perSide?: boolean;
+  /** Пауза между сторонами, сек. По умолчанию 30 */
+  sideRestSec?: number;
   favorite?: boolean;
 }
 
@@ -119,6 +123,10 @@ export interface LiveState {
   restTotal?: number;
   /** Смена упражнения внутри сета: по окончании подход стартует сам */
   switching?: boolean;
+  /** Упражнение на стороны: какая сейчас. На паузе — та, что начнётся */
+  side?: 1 | 2;
+  /** Длительность первой стороны, сек */
+  sideSec?: number;
   /** Подход, после которого идёт отдых — чтобы записать фактический отдых */
   restAfter?: { entryIdx: number; setIdx: number };
 }

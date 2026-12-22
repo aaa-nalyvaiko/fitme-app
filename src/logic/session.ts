@@ -2,6 +2,7 @@
 // Чистые функции над Workout, таймеры считаются от меток времени (переживают сворачивание и перезагрузку).
 import type { Exercise, LiveState, Workout, WorkoutSet } from '../model/types';
 import { groupsOf, runAt } from './supersets';
+import { isPerSide, sideRestOf } from './sides';
 
 export const DEFAULT_REST = 90;
 /** Время занять позицию между упражнениями сета, сек */
@@ -101,16 +102,28 @@ export function ensureLive(w: Workout): Workout {
   return withLive(w, { ...pos, phase: 'ready', phaseStartedAt: now() });
 }
 
-export function beginSet(w: Workout): Workout {
-  return withLive(w, { ...w.live!, phase: 'set', phaseStartedAt: now() });
+const exOf = (w: Workout, exercises: Exercise[], entryIdx: number) => exercises.find((e) => e.id === w.entries[entryIdx]?.exerciseId);
+
+export function beginSet(w: Workout, exercises: Exercise[] = []): Workout {
+  const { entryIdx, setIdx } = w.live!;
+  const side = isPerSide(exOf(w, exercises, entryIdx)) ? 1 : undefined;
+  return withLive(w, { entryIdx, setIdx, phase: 'set', phaseStartedAt: now(), ...(side && { side }) });
+}
+
+/** Первая сторона закончена → пауза, вторая сторона стартует сама */
+export function endSide(w: Workout, exercises: Exercise[]): Workout {
+  const { entryIdx, setIdx, phaseStartedAt } = w.live!;
+  const restTotal = sideRestOf(exOf(w, exercises, entryIdx));
+  const w2 = withLive(w, { entryIdx, setIdx, phase: 'rest', phaseStartedAt: now(), restTotal, side: 2, sideSec: secSince(phaseStartedAt) });
+  return restTotal > 0 ? w2 : endRest(w2, exercises);
 }
 
 /** Подход окончен (или ввод без таймера) → ввод повторов */
 export function endSet(w: Workout, timed: boolean): Workout {
   const l = w.live!;
-  const dur = timed && l.phase === 'set' ? secSince(l.phaseStartedAt) : undefined;
+  const dur = timed && l.phase === 'set' ? secSince(l.phaseStartedAt) + (l.sideSec ?? 0) : undefined;
   const w2 = dur != null ? patchSet(w, l.entryIdx, l.setIdx, { durationSec: dur }) : w;
-  return withLive(w2, { ...l, phase: 'reps', phaseStartedAt: now() });
+  return withLive(w2, { entryIdx: l.entryIdx, setIdx: l.setIdx, phase: 'reps', phaseStartedAt: now() });
 }
 
 /**
@@ -133,7 +146,7 @@ export function saveSet(w: Workout, weight: number | null, reps: number | null, 
   if (isSwitch(w2, from, next)) {
     // Смена позиции идёт с конца подхода, поэтому ввод повторов её не удлиняет
     w2 = withLive(w2, { ...next, phase: 'rest', phaseStartedAt: l.phaseStartedAt, restTotal: SWITCH_SEC, restAfter: from, switching: true });
-    return secSince(l.phaseStartedAt) >= SWITCH_SEC ? endRest(w2) : w2;
+    return secSince(l.phaseStartedAt) >= SWITCH_SEC ? endRest(w2, exercises) : w2;
   }
   // После круга сета отдыхаем по самому требовательному упражнению
   const [a, b] = runAt(groupsOf(w2.entries), l.entryIdx);
@@ -142,14 +155,15 @@ export function saveSet(w: Workout, weight: number | null, reps: number | null, 
   return w2;
 }
 
-/** Отдых закончился или пропущен → записываем фактический отдых и ждём следующий подход. В сете подход стартует сразу */
-export function endRest(w: Workout): Workout {
+/** Отдых закончился или пропущен → записываем фактический отдых и ждём следующий подход. В сете и на второй стороне подход стартует сразу */
+export function endRest(w: Workout, exercises: Exercise[] = []): Workout {
   const l = w.live!;
+  if (l.side) return withLive(w, { entryIdx: l.entryIdx, setIdx: l.setIdx, phase: 'set', phaseStartedAt: now(), side: l.side, sideSec: l.sideSec });
   let w2 = w;
   if (l.restAfter && w.entries[l.restAfter.entryIdx]?.sets[l.restAfter.setIdx]) {
     w2 = patchSet(w, l.restAfter.entryIdx, l.restAfter.setIdx, { restSec: secSince(l.phaseStartedAt) });
   }
-  if (l.switching) return withLive(w2, { entryIdx: l.entryIdx, setIdx: l.setIdx, phase: 'set', phaseStartedAt: now() });
+  if (l.switching) return beginSet(w2, exercises);
   return withLive(w2, { entryIdx: l.entryIdx, setIdx: l.setIdx, phase: 'ready', phaseStartedAt: now() });
 }
 

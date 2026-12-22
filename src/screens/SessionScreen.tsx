@@ -4,10 +4,11 @@ import { finishWorkout, uid, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { findPrevious, fmt, isRepsBased } from '../logic/progress';
 import {
-  addSetHere, adjustRest, beginSet, endRest, endSet, ensureLive, goTo, saveSet, secSince, skipExercise, switchTarget, SWITCH_SEC,
+  addSetHere, adjustRest, beginSet, endRest, endSet, endSide, ensureLive, goTo, saveSet, secSince, skipExercise, switchTarget, SWITCH_SEC,
 } from '../logic/session';
 import type { Exercise, Workout } from '../model/types';
 import { groupsOf, inSuperset } from '../logic/supersets';
+import { isPerSide } from '../logic/sides';
 import { Icon, Muted, SetTag } from '../ui/common';
 import { SectionHeader } from '../ui/ios';
 
@@ -133,9 +134,9 @@ export default function SessionScreen({ id }: { id: string }) {
     if (left <= 0 && fired.current !== live.phaseStartedAt) {
       fired.current = live.phaseStartedAt;
       beep();
-      upsertWorkout(endRest(w));
+      upsertWorkout(endRest(w, exercises));
     }
-  }, [now, w, live]);
+  }, [now, w, live, exercises]);
 
   // В сете время на смену позиции идёт, пока вводятся повторы. Сигнал — когда пора начинать
   const next = w && live && (live.phase === 'reps' || live.phase === 'set' || live.phase === 'ready') ? switchTarget(w) : null;
@@ -180,6 +181,7 @@ export default function SessionScreen({ id }: { id: string }) {
   };
 
   const repsBased = ex ? isRepsBased(ex) : false;
+  const perSide = isPerSide(ex);
   const step = ex?.step ?? 2.5;
   const workIdx = entry ? entry.sets.slice(0, live.setIdx + 1).filter((s) => !s.warmup).length : 0;
   const workTotal = entry ? entry.sets.filter((s) => !s.warmup).length : 0;
@@ -298,9 +300,10 @@ export default function SessionScreen({ id }: { id: string }) {
               <div className="text-center mt-2 text-[15px]">
                 <Muted>
                   {ex.repMin != null ? `Цель: ${ex.repMin}–${ex.repMax} повторов` : repsBased ? 'Цель: больше повторов, чем в прошлый раз' : ''}
+                  {perSide && (ex.repMin != null || repsBased ? ' на каждую сторону' : 'На каждую сторону')}
                 </Muted>
               </div>
-              <Button large rounded className="mt-4" onClick={act(() => save(beginSet(w)))}>
+              <Button large rounded className="mt-4" onClick={act(() => save(beginSet(w, exercises)))}>
                 <Icon name="play_fill" className="!text-[18px] mr-1.5" /> Начать подход
               </Button>
               <Button large rounded clear className="mt-1" onClick={act(() => save(endSet(w, false)))}>
@@ -311,15 +314,15 @@ export default function SessionScreen({ id }: { id: string }) {
 
           {live.phase === 'set' && (
             <Block strong inset className="text-center">
-              <Muted className="text-[13px] uppercase tracking-wide">Подход идёт</Muted>
+              <Muted className="text-[13px] uppercase tracking-wide">{live.side ? `Сторона ${live.side} из 2` : 'Подход идёт'}</Muted>
               <div className="text-[72px] font-light tabular-nums leading-none my-3">{clock(secSince(live.phaseStartedAt, now))}</div>
               {!repsBased && draftW != null && (
                 <div className="text-[17px] mb-4">
                   {fmt(draftW)} {unit}
                 </div>
               )}
-              <Button large rounded className="!bg-green-500" onClick={act(() => save(endSet(w, true)))}>
-                <Icon name="checkmark_alt" className="!text-[18px] mr-1.5" /> Закончить подход
+              <Button large rounded className="!bg-green-500" onClick={act(() => save(live.side === 1 ? endSide(w, exercises) : endSet(w, true)))}>
+                <Icon name="checkmark_alt" className="!text-[18px] mr-1.5" /> {live.side === 1 ? 'Закончить сторону' : 'Закончить подход'}
               </Button>
             </Block>
           )}
@@ -333,13 +336,14 @@ export default function SessionScreen({ id }: { id: string }) {
                 </div>
               )}
               <BigValue
-                label="Сколько повторов?"
+                label={perSide ? 'Повторов на сторону?' : 'Сколько повторов?'}
                 value={draftR}
                 decimal={false}
                 onMinus={() => setDraftR(Math.max(0, (draftR ?? 0) - 1))}
                 onPlus={() => setDraftR((draftR ?? 0) + 1)}
                 onSet={setDraftR}
               />
+              {perSide && <Muted className="block text-center text-[13px] mt-1">Если вышло по-разному, запиши меньшее</Muted>}
               {ex.repMin != null && ex.repMax != null && (
                 <div className="flex flex-wrap justify-center gap-2 mt-3">
                   {Array.from({ length: ex.repMax - ex.repMin + 3 }, (_, i) => ex.repMin! - 2 + i)
@@ -381,7 +385,7 @@ export default function SessionScreen({ id }: { id: string }) {
             </Block>
           )}
 
-          {live.phase === 'rest' && <Rest w={w} now={now} exercises={exercises} onSkip={act(() => save(endRest(w)))} onAdjust={(d) => save(adjustRest(w, d))} />}
+          {live.phase === 'rest' && <Rest w={w} now={now} exercises={exercises} onSkip={act(() => save(endRest(w, exercises)))} onAdjust={(d) => save(adjustRest(w, d))} />}
 
           {/* Действия с упражнением */}
           {live.phase !== 'set' && (
@@ -475,10 +479,11 @@ function Rest({ w, now, exercises, onSkip, onAdjust }: { w: Workout; now: number
   const nextEntry = w.entries[live.entryIdx];
   const nextSet = nextEntry?.sets[live.setIdx];
   const nextEx = exercises.find((e) => e.id === nextEntry?.exerciseId);
+  const auto = live.switching || !!live.side;
   const sameExercise = live.restAfter?.entryIdx === live.entryIdx;
   return (
     <Block strong inset className="text-center">
-      <Muted className="text-[13px] uppercase tracking-wide">{live.switching ? 'Сет: займи позицию' : 'Отдых'}</Muted>
+      <Muted className="text-[13px] uppercase tracking-wide">{live.side ? 'Смени сторону' : live.switching ? 'Сет: займи позицию' : 'Отдых'}</Muted>
       <div className="relative w-[200px] h-[200px] mx-auto my-3">
         <svg viewBox="0 0 200 200" className="w-full h-full -rotate-90" aria-hidden>
           <circle cx="100" cy="100" r={R} fill="none" strokeWidth="10" className="stroke-black/10 dark:stroke-white/15" />
@@ -503,7 +508,9 @@ function Rest({ w, now, exercises, onSkip, onAdjust }: { w: Workout; now: number
       </div>
       <div className="mt-4 text-[15px]">
         <Muted>Дальше: </Muted>
-        {sameExercise ? (
+        {live.side ? (
+          <b>вторая сторона</b>
+        ) : sameExercise ? (
           <span>
             подход{nextSet?.weight != null ? ` · ${fmt(nextSet.weight)} кг` : ''}
             {nextSet?.reps != null ? ` × ${nextSet.reps}` : ''}
@@ -511,11 +518,11 @@ function Rest({ w, now, exercises, onSkip, onAdjust }: { w: Workout; now: number
         ) : (
           <b>{nextEx?.name}</b>
         )}
-        {live.switching && nextSet?.weight != null && <div className="mt-0.5 text-[20px] font-semibold tabular-nums">{fmt(nextSet.weight)} {nextEx?.twoDumbbells ? 'кг × 2' : 'кг'}</div>}
-        {live.switching && <Muted className="block mt-1 text-[13px]">Подход начнётся сам</Muted>}
+        {auto && nextSet?.weight != null && <div className="mt-0.5 text-[20px] font-semibold tabular-nums">{fmt(nextSet.weight)} {nextEx?.twoDumbbells ? 'кг × 2' : 'кг'}</div>}
+        {auto && <Muted className="block mt-1 text-[13px]">{live.side ? 'Начнётся сама' : 'Подход начнётся сам'}</Muted>}
       </div>
       <Button large rounded clear className="mt-2" onClick={onSkip}>
-        {live.switching ? 'Начать сейчас' : 'Пропустить отдых'}
+        {auto ? 'Начать сейчас' : 'Пропустить отдых'}
       </Button>
     </Block>
   );

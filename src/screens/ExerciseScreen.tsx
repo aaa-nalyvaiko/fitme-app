@@ -6,6 +6,7 @@ import { compare, fmt, isRepsBased, metrics, summaryLabel } from '../logic/progr
 import type { Workout } from '../model/types';
 import { Muted, VerdictBadge } from '../ui/common';
 import { FavButton, NavIconButton } from '../ui/ios';
+import { isPerSide, sideRestOf } from '../logic/sides';
 import ExerciseEditor from './ExerciseEditor';
 import { SectionHeader } from '../ui/ios';
 
@@ -64,6 +65,7 @@ export default function ExerciseScreen({ id }: { id: string }) {
         <ListItem title="Диапазон повторов" after={ex.repMin != null ? `${ex.repMin}–${ex.repMax}` : '—'} />
         <ListItem title="Шаг веса" after={ex.step != null ? `${fmt(ex.step)} кг` : '—'} />
         <ListItem title="Отдых" after={`${ex.restSec ?? 90} с`} />
+        {isPerSide(ex) && <ListItem title="Пауза между сторонами" after={`${sideRestOf(ex)} с`} />}
       </List>
       {ex.technique && (
         <>

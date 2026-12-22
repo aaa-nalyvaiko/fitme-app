@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BlockFooter, Checkbox, List, ListInput, ListItem, Navbar, Page, Popup } from 'konsta/react';
 import { uid, upsertExercise } from '../model/store';
 import type { Equipment, Exercise, Zone } from '../model/types';
+import { DEFAULT_SIDE_REST, isPerSide } from '../logic/sides';
 import { EQUIPMENT, MUSCLES } from '../data/exercises';
 import { IOSSwitch, NavIconButton, SectionHeader } from '../ui/ios';
 
@@ -62,6 +63,14 @@ export default function ExerciseEditor({
             footer="Вводишь вес одной, в расчётах удваивается"
             after={<IOSSwitch label="Две гантели" checked={e.twoDumbbells} onChange={(v) => set({ twoDumbbells: v })} />}
           />
+          <ListItem
+            title="На каждую сторону"
+            footer="Подход из двух частей с паузой между ними. Повторы вводишь на одну сторону"
+            after={<IOSSwitch label="На каждую сторону" checked={isPerSide(e)} onChange={(v) => set({ perSide: v })} />}
+          />
+          {isPerSide(e) && (
+            <ListInput label="Пауза между сторонами, сек" type="text" inputMode="numeric" placeholder={String(DEFAULT_SIDE_REST)} value={e.sideRestSec ?? ''} onChange={(x: Ev) => set({ sideRestSec: num(x.target.value) ?? undefined })} />
+          )}
         </List>
 
         <SectionHeader title="Прогрессия" />

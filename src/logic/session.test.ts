@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { addSetHere, ensureLive, beginSet, endRest, endSet, nextPosition, saveSet, skipExercise, startWorkout, switchTarget, SWITCH_SEC } from './session';
+import { addSetHere, ensureLive, beginSet, endRest, endSet, endSide, nextPosition, saveSet, skipExercise, startWorkout, switchTarget, SWITCH_SEC } from './session';
+import { isPerSide } from './sides';
 import type { Exercise, Workout } from '../model/types';
 
 const ex = (id: string, restSec?: number): Exercise => ({
@@ -122,5 +123,55 @@ describe('сет', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('стороны', () => {
+  const sided = [{ ...ex('A', 60), perSide: true, sideRestSec: 20 }, { ...ex('B'), perSide: true }];
+
+  it('сторона 1 → пауза → сторона 2 стартует сама → один ввод повторов', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime('2026-12-22T10:00:00Z');
+      let w = beginSet(startWorkout(plan()), sided);
+      expect(w.live).toMatchObject({ phase: 'set', side: 1 });
+      vi.setSystemTime('2026-12-22T10:00:40Z');
+      w = endSide(w, sided);
+      expect(w.live).toMatchObject({ phase: 'rest', side: 2, restTotal: 20, entryIdx: 0, setIdx: 0 });
+      expect(ensureLive(w)).toBe(w);
+      vi.setSystemTime('2026-12-22T10:01:00Z');
+      w = endRest(w, sided);
+      expect(w.live).toMatchObject({ phase: 'set', side: 2 });
+      vi.setSystemTime('2026-12-22T10:01:35Z');
+      w = endSet(w, true);
+      expect(w.live).toMatchObject({ phase: 'reps' });
+      expect(w.live!.side).toBeUndefined();
+      expect(w.entries[0].sets[0].durationSec).toBe(75); // обе стороны без паузы
+      w = saveSet(w, 25, 10, false, sided);
+      expect(w.live).toMatchObject({ phase: 'rest', restTotal: 60, setIdx: 1 });
+      expect(w.live!.side).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('в сете следующий подход тоже начинается с первой стороны', () => {
+    const p = plan();
+    const w0 = startWorkout({ ...p, entries: p.entries.map((e) => ({ ...e, superset: 's' })) });
+    const w = saveSet(endSet(endRest(endSide(beginSet(w0, sided), sided), sided), true), 25, 10, false, sided);
+    expect(w.live).toMatchObject({ switching: true, entryIdx: 1 });
+    expect(endRest(w, sided).live).toMatchObject({ phase: 'set', side: 1, entryIdx: 1 });
+  });
+
+  it('пауза 0 — сразу вторая сторона', () => {
+    const zero = [{ ...sided[0], sideRestSec: 0 }];
+    expect(endSide(beginSet(startWorkout(plan()), zero), zero).live).toMatchObject({ phase: 'set', side: 2 });
+  });
+
+  it('определяется по названию, настройка важнее', () => {
+    const yes = ['Болгарские выпады', 'Румынская тяга на одну ногу', 'Румынка на одной ноге', 'Разведения на заднюю дельту в кроссовере по одной руке', 'Кикбеки в кроссовере'];
+    expect(yes.filter((name) => !isPerSide({ name }))).toEqual([]);
+    expect(['Румынская тяга', 'Жим лёжа в Смите', 'Махи на среднюю дельту'].filter((name) => isPerSide({ name }))).toEqual([]);
+    expect(isPerSide({ name: 'Болгарские выпады', perSide: false })).toBe(false);
   });
 });

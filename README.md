@@ -68,6 +68,7 @@ An iOS-style PWA (Konsta UI, iOS theme). To install on iPhone: Safari → Share 
 - **Planning:** the home screen shows today's planned workout; the calendar marks planned days with an outlined dot. Overdue workouts stay on their original day and can be moved to today.
 - **Templates and favorites:** star templates and exercises, then filter by favorites when planning a workout or picking exercises.
 - **Supersets:** link neighbouring exercises in a plan or template. Sets alternate without rest: 30 s to get into position, then the next set starts by itself; full rest comes after the round.
+- **One-sided exercises:** a set runs as side 1 → short pause → side 2, with one reps entry per side. The pause length is set per exercise.
 - **Workout flow:** one set per screen → set stopwatch → rep entry (prefilled) → rest countdown with sound and ±15 s → next set or exercise. The screen stays awake; timers run from timestamps and survive the app being backgrounded.
 - **Overview:** a table of all sets for quick edits, prefilled from last time.
 - **Per-set weight and reps**, warm-up sets (tap the set number → "Р"), two dumbbells (weight of one, doubled in calculations), bodyweight exercises tracked by reps.

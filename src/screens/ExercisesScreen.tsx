@@ -4,7 +4,8 @@ import { fmtDate, upsertExercise, useStore } from '../model/store';
 import Swipeable from '../ui/Swipeable';
 import { useNav } from '../nav';
 import type { Exercise, Workout } from '../model/types';
-import { FavButton, NavIconButton, SectionHeader } from '../ui/ios';
+import { FavButton, NavIconButton } from '../ui/ios';
+import ExerciseGroups from '../ui/ExerciseGroups';
 import ExerciseEditor from './ExerciseEditor';
 import { workingSets } from '../logic/progress';
 
@@ -26,7 +27,6 @@ export default function ExercisesScreen() {
   const list = exercises
     .filter((e) => (filter === 'archive' ? e.archived : !e.archived && (filter === 'active' || e.favorite)))
     .filter((e) => !q || (e.name + ' ' + e.muscles.join(' ')).toLowerCase().includes(q.toLowerCase()));
-  const zones = ['Верх', 'Низ', 'Пресс'] as const;
 
   const row = (e: Exercise) => {
     const last = lastDone(workouts, e.id);
@@ -64,7 +64,7 @@ export default function ExercisesScreen() {
         onClear={() => setQ('')}
         disableButton={false}
       />
-      <div className="px-4 mt-3">
+      <div className="px-4 mt-3 mb-4">
         <Segmented strong rounded>
           <SegmentedButton active={filter === 'active'} onClick={() => setFilter('active')}>
             Активные
@@ -77,18 +77,7 @@ export default function ExercisesScreen() {
           </SegmentedButton>
         </Segmented>
       </div>
-      {zones.map((z) => {
-        const items = list.filter((e) => e.zone === z).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-        if (!items.length) return null;
-        return (
-          <div key={z}>
-            <SectionHeader title={z} />
-            <List strong inset>
-              {items.map(row)}
-            </List>
-          </div>
-        );
-      })}
+      <ExerciseGroups id="library" list={list} expandAll={!!q || filter === 'favorite'} renderRow={row} />
       {!list.length && (
         <List strong inset>
           <ListItem title={filter === 'favorite' && !q ? 'Отметь упражнение звездой — оно появится здесь' : 'Ничего не найдено'} />

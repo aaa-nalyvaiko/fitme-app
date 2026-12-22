@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { List, ListInput, ListItem, Navbar, Page, Popup } from 'konsta/react';
 import { emptyPlan, planFromTemplate, selectTemplates, today, upsertTemplate, upsertWorkout, useStore } from '../model/store';
+import { favoritesFirst } from '../logic/groups';
 import { useNav } from '../nav';
 import type { Workout } from '../model/types';
 import { Muted } from './common';
@@ -11,7 +12,7 @@ export default function PlanPicker({ date, onClose }: { date: string | null; onC
   const nav = useNav();
   const workouts = useStore((d) => d.workouts);
   const exercises = useStore((d) => d.exercises);
-  const templates = useStore(selectTemplates).filter((x) => x.exerciseIds.length);
+  const templates = favoritesFirst(useStore(selectTemplates).filter((x) => x.exerciseIds.length));
   const [day, setDay] = useState(date ?? today());
   const [fav, setFav] = useState(false);
   useEffect(() => {

@@ -4,6 +4,7 @@ import { fmtDate, upsertExercise } from '../model/store';
 import { findPrevious } from '../logic/progress';
 import type { Exercise, Workout, Zone } from '../model/types';
 import { Icon, Muted } from './common';
+import ExerciseGroups from './ExerciseGroups';
 import { FavButton, FavFilter, NavIconButton } from './ios';
 
 export default function ExercisePicker({
@@ -27,8 +28,7 @@ export default function ExercisePicker({
   const inZone = exercises.filter((e) => !e.archived).filter((e) => zone === 'all' || e.zone === zone);
   const list = inZone
     .filter((e) => !fav || e.favorite)
-    .filter((e) => !q || (e.name + ' ' + e.muscles.join(' ')).toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    .filter((e) => !q || (e.name + ' ' + e.muscles.join(' ')).toLowerCase().includes(q.toLowerCase()));
 
   return (
     <Popup opened={opened} onBackdropClick={onClose}>
@@ -62,8 +62,12 @@ export default function ExercisePicker({
         <div className="px-4 mt-3 mb-3">
           <FavFilter on={fav} count={inZone.filter((e) => e.favorite).length} onChange={setFav} />
         </div>
-        <List strong inset className="!mt-0">
-          {list.map((e) => {
+        <ExerciseGroups
+          id="picker"
+          list={list}
+          expandAll={!!q || fav}
+          selected={inWorkout}
+          renderRow={(e) => {
             const prev = findPrevious(workouts, e.id, workout);
             return (
               <ListItem
@@ -84,9 +88,13 @@ export default function ExercisePicker({
                 }
               />
             );
-          })}
-          {!list.length && <ListItem title={<Muted>{fav && !q ? 'Здесь пока нет избранных. Отметь упражнение звездой' : 'Ничего не найдено'}</Muted>} />}
-        </List>
+          }}
+        />
+        {!list.length && (
+          <List strong inset>
+            <ListItem title={<Muted>{fav && !q ? 'Здесь пока нет избранных. Отметь упражнение звездой' : 'Ничего не найдено'}</Muted>} />
+          </List>
+        )}
       </Page>
     </Popup>
   );

@@ -94,17 +94,6 @@ export default function WorkoutsScreen() {
         ) : null}
       </div>
 
-      {/* ── Шаблоны: список на своём экране */}
-      <List strong inset className={active || todayPlan ? '!mt-4' : ''}>
-        <ListItem
-          link
-          title="Шаблоны"
-          after={templates.length || ''}
-          media={<Icon name="doc_on_doc" className="!text-[22px] text-primary" />}
-          onClick={() => nav.push({ name: 'templates' })}
-        />
-      </List>
-
       {/* ── Календарь: сделанные и запланированные */}
       <SectionHeader title="Календарь" />
       <Block strong inset>
@@ -177,6 +166,17 @@ export default function WorkoutsScreen() {
             onClick={() => setNewOn(selected)}
           />
         )}
+      </List>
+
+      {/* ── Шаблоны: список на своём экране */}
+      <List strong inset>
+        <ListItem
+          link
+          title="Шаблоны"
+          after={templates.length || ''}
+          media={<Icon name="doc_on_doc" className="!text-[22px] text-primary" />}
+          onClick={() => nav.push({ name: 'templates' })}
+        />
       </List>
 
       <PlanPicker date={newOn} onClose={() => setNewOn(null)} />

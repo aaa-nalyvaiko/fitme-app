@@ -3,11 +3,12 @@ import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, Button, Dialog, DialogButton,
   List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Toast,
 } from 'konsta/react';
-import { buildEntry, deleteWorkout, fmtDate, isActive, today, uid, upsertTemplate, upsertWorkout, useStore } from '../model/store';
+import { buildEntry, dayInline, deleteWorkout, fmtDate, isActive, today, uid, upsertTemplate, upsertWorkout, useStore } from '../model/store';
 import { differsFrom, exerciseIdsOf } from '../logic/templates';
 import { useNav } from '../nav';
 import { findPrevious, fmt, isRepsBased, recommend, summaryLabel } from '../logic/progress';
 import { startWorkout } from '../logic/session';
+import { forStart, reschedule } from '../logic/schedule';
 import type { Exercise, Workout, WorkoutEntry } from '../model/types';
 import ExercisePicker from '../ui/ExercisePicker';
 import Swipeable from '../ui/Swipeable';
@@ -83,7 +84,7 @@ export default function PlanScreen({ id }: { id: string }) {
 
   const start = () => {
     if (otherActive) return setBusy(true);
-    save(startWorkout({ ...workout, date: today() }));
+    save(startWorkout(forStart(workout, today())));
     nav.replace({ name: 'session', id: workout.id });
   };
 
@@ -92,7 +93,7 @@ export default function PlanScreen({ id }: { id: string }) {
     setTimeout(() => setTplToast(null), 1800);
   };
 
-  /** Новый шаблон из текущего состава. Черновик привязывается к нему */
+  /** Новый шаблон из текущего состава. Тренировка привязывается к нему */
   const saveAsTemplate = () => {
     const tpl = { id: uid(), name: workout.title, exerciseIds: exerciseIdsOf(workout), createdAt: new Date().toISOString() };
     upsertTemplate(tpl);
@@ -121,9 +122,9 @@ export default function PlanScreen({ id }: { id: string }) {
     <Page className="pb-40">
       <Navbar
         title={workout.title}
-        subtitle={`Черновик · ${fmtDate(workout.date)}`}
+        subtitle={`План · ${dayInline(workout.date)}`}
         left={<NavbarBackLink text="Назад" onClick={nav.back} />}
-        right={<NavIconButton kind="check" label="Сохранить черновик" onClick={saveAndClose} />}
+        right={<NavIconButton kind="check" label="Сохранить" onClick={saveAndClose} />}
       />
 
       {workout.entries.map((entry, i) => {
@@ -221,7 +222,7 @@ export default function PlanScreen({ id }: { id: string }) {
       <SectionHeader title="Параметры" />
       <List strong inset className="!mt-0">
         <ListInput label="Название" type="text" value={workout.title} onChange={(e: React.ChangeEvent<HTMLInputElement>) => save({ ...workout, title: e.target.value })} />
-        <ListInput label="Дата" type="date" value={workout.date} onChange={(e: React.ChangeEvent<HTMLInputElement>) => e.target.value && save({ ...workout, date: e.target.value })} />
+        <ListInput label="Дата" type="date" value={workout.date} onChange={(e: React.ChangeEvent<HTMLInputElement>) => e.target.value && save(reschedule(workout, e.target.value, today()))} />
       </List>
       <SectionHeader title="Шаблон" />
       <List strong inset className="!mt-0">
@@ -233,7 +234,7 @@ export default function PlanScreen({ id }: { id: string }) {
           />
         )}
         {changedVsTemplate && (
-          <ListItem link chevron={false} title={<span className="text-primary">Обновить шаблон по этому черновику</span>} onClick={updateTemplate} />
+          <ListItem link chevron={false} title={<span className="text-primary">Обновить шаблон по этой тренировке</span>} onClick={updateTemplate} />
         )}
         <ListItem
           link
@@ -249,9 +250,9 @@ export default function PlanScreen({ id }: { id: string }) {
       </BlockFooter>
 
       <List strong inset>
-        <ListItem link chevron={false} title={<span className="text-red-500">Удалить черновик</span>} onClick={() => setConfirmDelete(true)} />
+        <ListItem link chevron={false} title={<span className="text-red-500">Удалить из плана</span>} onClick={() => setConfirmDelete(true)} />
       </List>
-      <BlockFooter>Изменения сохраняются сразу. ✓ вверху — сохранить и вернуться к списку.</BlockFooter>
+      <BlockFooter>Изменения сохраняются сразу. ✓ вверху — сохранить и вернуться.</BlockFooter>
 
       <div className="fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-gradient-to-t from-[#efeff4] via-[#efeff4] dark:from-black dark:via-black to-transparent">
         <Button large rounded disabled={!workout.entries.length} onClick={start}>
@@ -286,7 +287,7 @@ export default function PlanScreen({ id }: { id: string }) {
       <Dialog
         opened={confirmDelete}
         onBackdropClick={() => setConfirmDelete(false)}
-        title="Удалить черновик?"
+        title="Удалить из плана?"
         buttons={
           <>
             <DialogButton onClick={() => setConfirmDelete(false)}>Отмена</DialogButton>
@@ -298,7 +299,7 @@ export default function PlanScreen({ id }: { id: string }) {
         <div className="shrink flex items-center gap-2"><Icon name="checkmark_alt" className="!text-[16px]" /> {tplToast}</div>
       </Toast>
       <Toast position="center" opened={saved}>
-        <div className="shrink flex items-center gap-2"><Icon name="checkmark_alt" className="!text-[16px]" /> Черновик сохранён</div>
+        <div className="shrink flex items-center gap-2"><Icon name="checkmark_alt" className="!text-[16px]" /> Сохранено</div>
       </Toast>
     </Page>
   );

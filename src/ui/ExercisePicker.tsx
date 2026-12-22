@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { List, ListItem, Navbar, Page, Popup, Searchbar, Segmented, SegmentedButton } from 'konsta/react';
-import { fmtDate } from '../model/store';
+import { fmtDate, upsertExercise } from '../model/store';
 import { findPrevious } from '../logic/progress';
 import type { Exercise, Workout, Zone } from '../model/types';
 import { Icon, Muted } from './common';
-import { NavIconButton } from './ios';
+import { FavButton, FavFilter, NavIconButton } from './ios';
 
 export default function ExercisePicker({
   opened, onClose, exercises, workout, workouts, onPick, multi = false,
@@ -22,10 +22,11 @@ export default function ExercisePicker({
   const initial: Zone | 'all' = t.startsWith('верх') ? 'Верх' : t.startsWith('низ') ? 'Низ' : 'all';
   const [zone, setZone] = useState<Zone | 'all'>(initial);
   const [q, setQ] = useState('');
+  const [fav, setFav] = useState(false);
   const inWorkout = new Set(workout.entries.map((e) => e.exerciseId));
-  const list = exercises
-    .filter((e) => !e.archived)
-    .filter((e) => zone === 'all' || e.zone === zone)
+  const inZone = exercises.filter((e) => !e.archived).filter((e) => zone === 'all' || e.zone === zone);
+  const list = inZone
+    .filter((e) => !fav || e.favorite)
     .filter((e) => !q || (e.name + ' ' + e.muscles.join(' ')).toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
@@ -58,15 +59,20 @@ export default function ExercisePicker({
           onClear={() => setQ('')}
           disableButton={false}
         />
-        <List strong inset>
+        <div className="px-4 mt-3 mb-3">
+          <FavFilter on={fav} count={inZone.filter((e) => e.favorite).length} onChange={setFav} />
+        </div>
+        <List strong inset className="!mt-0">
           {list.map((e) => {
             const prev = findPrevious(workouts, e.id, workout);
             return (
               <ListItem
                 key={e.id}
+                component="div"
                 link
                 chevron={false}
                 onClick={() => onPick(e)}
+                media={<FavButton on={e.favorite} name={e.name} onToggle={() => upsertExercise({ ...e, favorite: !e.favorite })} />}
                 title={e.name}
                 subtitle={e.muscles.join(', ')}
                 after={
@@ -79,7 +85,7 @@ export default function ExercisePicker({
               />
             );
           })}
-          {!list.length && <ListItem title={<Muted>Ничего не найдено</Muted>} />}
+          {!list.length && <ListItem title={<Muted>{fav && !q ? 'Здесь пока нет избранных. Отметь упражнение звездой' : 'Ничего не найдено'}</Muted>} />}
         </List>
       </Page>
     </Popup>

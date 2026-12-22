@@ -15,10 +15,22 @@ export function typeColor(title: string) {
   return 'bg-orange-500';
 }
 
+/** Контур того же цвета — запланированная тренировка */
+export function typeRing(title: string) {
+  const t = title.toLowerCase();
+  if (t.startsWith('верх')) return 'border-primary';
+  if (t.startsWith('низ')) return 'border-pink-500';
+  if (t.startsWith('старт')) return 'border-gray-400';
+  return 'border-orange-500';
+}
+
 export default function Calendar({
-  workouts, month, onMonth, selected, onSelect, today,
+  workouts, planned, month, onMonth, selected, onSelect, today,
 }: {
+  /** Завершённые — закрашенная точка */
   workouts: Workout[];
+  /** Запланированные, включая просроченные — контур */
+  planned: Workout[];
   month: { y: number; m: number };
   onMonth: (m: { y: number; m: number }) => void;
   selected: string | null;
@@ -30,7 +42,10 @@ export default function Calendar({
   const offset = (first.getDay() + 6) % 7; // понедельник — первый день
   const days = new Date(y, m + 1, 0).getDate();
   const byDay = new Map<string, Workout[]>();
-  workouts.forEach((w) => byDay.set(w.date, [...(byDay.get(w.date) ?? []), w]));
+  [...workouts, ...planned].forEach((w) => byDay.set(w.date, [...(byDay.get(w.date) ?? []), w]));
+  const inMonth = planned.filter((w) => w.date.startsWith(iso(y, m, 1).slice(0, 7)));
+  const plannedCount = inMonth.filter((w) => w.date >= today).length;
+  const overdue = inMonth.length - plannedCount;
   const count = workouts.filter((w) => w.date.startsWith(iso(y, m, 1).slice(0, 7)) && !w.date.endsWith('-00')).length;
 
   const shift = (d: number) => {
@@ -46,7 +61,10 @@ export default function Calendar({
             {MONTHS[m]} {y}
           </div>
           <div className="text-[13px] text-black/45 dark:text-white/45">
-            {count ? `${count} ${count === 1 ? 'тренировка' : count < 5 ? 'тренировки' : 'тренировок'}` : 'нет тренировок'}
+            {count ? `${count} ${count === 1 ? 'тренировка' : count < 5 ? 'тренировки' : 'тренировок'}` : inMonth.length ? '' : 'нет тренировок'}
+            {plannedCount > 0 && `${count ? ' · ' : ''}${plannedCount} в плане`}
+            {overdue > 0 && (count || plannedCount) ? ' · ' : ''}
+            {overdue > 0 && <span className="whitespace-nowrap text-orange-600 dark:text-orange-400">{overdue} просрочено</span>}
           </div>
         </div>
         <div className="flex gap-1 text-primary">
@@ -75,7 +93,7 @@ export default function Calendar({
           return (
             <button
               key={d}
-              aria-label={`${i + 1}${ws.length ? `, тренировок: ${ws.length}` : ''}`}
+              aria-label={`${i + 1}${ws.length ? `, тренировок: ${ws.filter((w) => w.finishedAt).length}, в плане: ${ws.filter((w) => !w.finishedAt).length}` : ''}`}
               onClick={() => onSelect(d)}
               className="h-11 flex flex-col items-center justify-center gap-1"
             >
@@ -86,9 +104,12 @@ export default function Calendar({
               >
                 {i + 1}
               </span>
-              <span className="flex gap-0.5 h-1.5">
+              <span className="flex items-center gap-0.5 h-2">
                 {ws.slice(0, 3).map((w) => (
-                  <span key={w.id} className={`w-1.5 h-1.5 rounded-full ${typeColor(w.title)}`} />
+                  <span
+                    key={w.id}
+                    className={w.finishedAt ? `w-1.5 h-1.5 rounded-full ${typeColor(w.title)}` : `w-2 h-2 rounded-full border-[1.5px] ${typeRing(w.title)}`}
+                  />
                 ))}
               </span>
             </button>
@@ -99,6 +120,7 @@ export default function Calendar({
         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-primary" /> Верх</span>
         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-pink-500" /> Низ</span>
         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-500" /> Другое</span>
+        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full border-[1.5px] border-current" /> В плане</span>
       </div>
     </div>
   );

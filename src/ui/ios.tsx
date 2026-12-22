@@ -30,6 +30,40 @@ export function NavIconButton({
   );
 }
 
+/** Звезда избранного. Живёт внутри строк списка, поэтому тап не открывает строку */
+export function FavButton({ on, name, onToggle, className = '-m-2' }: { on?: boolean; name: string; onToggle: () => void; className?: string }) {
+  return (
+    <button
+      aria-label={`${on ? 'Убрать из избранного' : 'В избранное'}: ${name}`}
+      aria-pressed={!!on}
+      onClick={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        onToggle();
+      }}
+      className={`w-10 h-11 shrink-0 flex items-center justify-center active:opacity-50 ${on ? 'text-amber-500' : 'text-black/25 dark:text-white/30'} ${className}`}
+    >
+      <Icon name={on ? 'star_fill' : 'star'} className="!text-[21px]" />
+    </button>
+  );
+}
+
+/** Фильтр «Избранные» — переключаемая плашка */
+export function FavFilter({ on, count, onChange }: { on: boolean; count: number; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      aria-pressed={on}
+      onClick={() => onChange(!on)}
+      className={`h-9 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[15px] font-semibold active:opacity-60 ${
+        on ? 'bg-amber-500 text-black' : 'bg-white dark:bg-white/15 text-black dark:text-white'
+      }`}
+    >
+      <Icon name={on ? 'star_fill' : 'star'} className={`!text-[16px] ${on ? '' : 'text-amber-500'}`} />
+      Избранные <span className="tabular-nums opacity-60">{count}</span>
+    </button>
+  );
+}
+
 /** Заголовок секции с действием справа на одной линии */
 export function SectionHeader({ title, action }: { title: string; action?: { label: string; onClick: () => void } }) {
   return (

@@ -4,7 +4,7 @@ import { fmtDate, upsertExercise, useStore } from '../model/store';
 import Swipeable from '../ui/Swipeable';
 import { useNav } from '../nav';
 import type { Exercise, Workout } from '../model/types';
-import { NavIconButton, SectionHeader } from '../ui/ios';
+import { FavButton, NavIconButton, SectionHeader } from '../ui/ios';
 import ExerciseEditor from './ExerciseEditor';
 import { workingSets } from '../logic/progress';
 
@@ -20,11 +20,11 @@ export default function ExercisesScreen() {
   const exercises = useStore((d) => d.exercises);
   const workouts = useStore((d) => d.workouts);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<'active' | 'archive'>('active');
+  const [filter, setFilter] = useState<'active' | 'favorite' | 'archive'>('active');
   const [creating, setCreating] = useState(false);
 
   const list = exercises
-    .filter((e) => (filter === 'archive' ? e.archived : !e.archived))
+    .filter((e) => (filter === 'archive' ? e.archived : !e.archived && (filter === 'active' || e.favorite)))
     .filter((e) => !q || (e.name + ' ' + e.muscles.join(' ')).toLowerCase().includes(q.toLowerCase()));
   const zones = ['Верх', 'Низ', 'Пресс'] as const;
 
@@ -41,6 +41,7 @@ export default function ExercisesScreen() {
         component="div"
         link
         onClick={() => nav.push({ name: 'exercise', id: e.id })}
+        media={<FavButton on={e.favorite} name={e.name} onToggle={() => upsertExercise({ ...e, favorite: !e.favorite })} />}
         title={e.name}
         subtitle={e.muscles.join(', ')}
         after={last ? <span className="text-[13px]">{fmtDate(last)}</span> : undefined}
@@ -68,6 +69,9 @@ export default function ExercisesScreen() {
           <SegmentedButton active={filter === 'active'} onClick={() => setFilter('active')}>
             Активные
           </SegmentedButton>
+          <SegmentedButton active={filter === 'favorite'} onClick={() => setFilter('favorite')}>
+            Избранные
+          </SegmentedButton>
           <SegmentedButton active={filter === 'archive'} onClick={() => setFilter('archive')}>
             Архив
           </SegmentedButton>
@@ -87,7 +91,7 @@ export default function ExercisesScreen() {
       })}
       {!list.length && (
         <List strong inset>
-          <ListItem title="Ничего не найдено" />
+          <ListItem title={filter === 'favorite' && !q ? 'Отметь упражнение звездой — оно появится здесь' : 'Ничего не найдено'} />
         </List>
       )}
       <ExerciseEditor opened={creating} onClose={() => setCreating(false)} />

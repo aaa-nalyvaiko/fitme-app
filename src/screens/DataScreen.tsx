@@ -3,6 +3,7 @@ import { BlockFooter, Dialog, DialogButton, List, ListItem, Navbar, Page, Toast 
 import { exportJSON, importJSON, resetAll, selectTemplates, today, useStore } from '../model/store';
 import { followedIncrease } from '../logic/progress';
 import { templateAdherence } from '../logic/templates';
+import { planAdherence } from '../logic/schedule';
 import type { Workout } from '../model/types';
 import { Icon } from '../ui/common';
 import { SectionHeader } from '../ui/ios';
@@ -26,7 +27,7 @@ function useHypothesisMetrics(workouts: Workout[]) {
       if (followedIncrease(e.recommendation, next)) followed++;
     });
   });
-  return { ownWorkouts: own.length, sets: sets.length, oneTap, given, followed, tpl: templateAdherence(workouts) };
+  return { ownWorkouts: own.length, sets: sets.length, oneTap, given, followed, tpl: templateAdherence(workouts), plan: planAdherence(workouts, today()) };
 }
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
@@ -76,6 +77,7 @@ export default function DataScreen() {
         <ListItem title="Подходы одним тапом" footer="Отмечены галочкой без правки предзаполненных цифр" after={`${pct(m.oneTap, m.sets)} из ${m.sets}`} />
         <ListItem title="Рекомендации «повысить»" footer="Выполнено: в следующий раз взят рекомендованный вес" after={`${m.followed} из ${m.given}`} />
         <ListItem title="Тренировки по шаблону без правок" footer="Состав упражнений не меняли. Низкая доля — шаблоны пора пересобрать" after={`${pct(m.tpl.unchanged, m.tpl.total)} из ${m.tpl.total}`} />
+        <ListItem title="Запланированные, сделанные в срок" footer="План хотя бы накануне, тренировка не позже своего дня. Удалённые из плана не считаются" after={`${pct(m.plan.onTime, m.plan.total)} из ${m.plan.total}`} />
       </List>
       <BlockFooter>Считаются только тренировки, внесённые в приложении: импорт из Notion в метрики не попадает.</BlockFooter>
 

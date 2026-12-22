@@ -146,6 +146,19 @@ export const fmtDate = (iso: string) => {
   return `${d} ${MONTHS[m - 1]}`;
 };
 
+/** Дата внутри фразы: «сегодня» / «завтра» / «25 дек» */
+export const dayInline = (d: string) => dayLabel(d).toLowerCase();
+
+/** «Сегодня» / «Завтра» / «25 дек» */
+export const dayLabel = (d: string) => {
+  const t = today();
+  if (d === t) return 'Сегодня';
+  const [y, m, day] = t.split('-').map(Number);
+  const tm = new Date(y, m - 1, day + 1);
+  const tom = `${tm.getFullYear()}-${String(tm.getMonth() + 1).padStart(2, '0')}-${String(tm.getDate()).padStart(2, '0')}`;
+  return d === tom ? 'Завтра' : fmtDate(d);
+};
+
 // ── Тренировка: сборка и завершение
 
 
@@ -164,13 +177,19 @@ export function buildEntry(ex: Exercise, workouts: Workout[], w: Workout): Worko
   return { id: uid(), exerciseId: ex.id, note: '', sets };
 }
 
+/** Пустая запланированная тренировка на дату */
+export function emptyPlan(title: string, date: string): Workout {
+  const now = new Date().toISOString();
+  return { id: uid(), date, title, note: '', entries: [], startedAt: now, status: 'planned', plannedFor: date, plannedAt: now };
+}
+
 /**
- * Черновик из шаблона: упражнения из шаблона, подходы и веса — из прошлого раза, как при ручном добавлении.
- * Черновик — копия: правки в нём шаблон не меняют.
+ * Запланированная тренировка из шаблона: упражнения из шаблона, подходы и веса — из прошлого раза, как при ручном добавлении.
+ * Это копия: правки в нём шаблон не меняют.
  */
-export function draftFromTemplate(t: WorkoutTemplate, exercises: Exercise[], workouts: Workout[], date: string): Workout {
+export function planFromTemplate(t: WorkoutTemplate, exercises: Exercise[], workouts: Workout[], date: string): Workout {
   const w: Workout = {
-    id: uid(), date, title: t.name, note: '', entries: [], startedAt: new Date().toISOString(), status: 'planned',
+    ...emptyPlan(t.name || 'Тренировка', date),
     template: { id: t.id, name: t.name, exerciseIds: [...t.exerciseIds] },
   };
   const entries = t.exerciseIds

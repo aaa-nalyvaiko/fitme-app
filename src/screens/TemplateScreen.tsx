@@ -3,14 +3,15 @@ import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, Button, Dialog, DialogButton,
   List, ListInput, ListItem, Navbar, NavbarBackLink, Page,
 } from 'konsta/react';
-import { deleteTemplate, draftFromTemplate, getState, today, upsertTemplate, upsertWorkout, useStore } from '../model/store';
+import { deleteTemplate, getState, planFromTemplate, upsertTemplate, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { moveId, toggleId } from '../logic/templates';
 import type { Exercise, Workout, WorkoutTemplate } from '../model/types';
 import ExercisePicker from '../ui/ExercisePicker';
+import PlanDateDialog from '../ui/PlanDateDialog';
 import Swipeable from '../ui/Swipeable';
 import { Icon, Muted } from '../ui/common';
-import { NavIconButton, SectionHeader } from '../ui/ios';
+import { IOSSwitch, NavIconButton, SectionHeader } from '../ui/ios';
 
 /** Пустой шаблон при выходе с экрана удаляется — не копим мусор */
 function dropIfEmpty(id: string) {
@@ -18,7 +19,7 @@ function dropIfEmpty(id: string) {
   if (t && !t.exerciseIds.length) deleteTemplate(id);
 }
 
-/** Шаблон: название, набор и порядок упражнений. Из него собирается черновик. */
+/** Шаблон: название, набор и порядок упражнений. Из него планируется тренировка. */
 export default function TemplateScreen({ id }: { id: string }) {
   const nav = useNav();
   const template = useStore((d) => d.templates?.find((t) => t.id === id));
@@ -26,6 +27,7 @@ export default function TemplateScreen({ id }: { id: string }) {
   const workouts = useStore((d) => d.workouts);
   const [picker, setPicker] = useState(false);
   const [menuIdx, setMenuIdx] = useState<number | null>(null);
+  const [dating, setDating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (!template) return null;
@@ -46,8 +48,8 @@ export default function TemplateScreen({ id }: { id: string }) {
     nav.back();
   };
 
-  const makeDraft = () => {
-    const w = draftFromTemplate(template, exercises, workouts, today());
+  const plan = (date: string) => {
+    const w = planFromTemplate(template, exercises, workouts, date);
     upsertWorkout(w);
     nav.replace({ name: 'plan', id: w.id });
   };
@@ -90,7 +92,7 @@ export default function TemplateScreen({ id }: { id: string }) {
         </List>
       ) : (
         <Block strong inset className="text-center">
-          <Muted>Добавь упражнения, которые делаешь в этой тренировке. Веса подставятся из прошлого раза при сборке черновика.</Muted>
+          <Muted>Добавь упражнения, которые делаешь в этой тренировке. Веса подставятся из прошлого раза когда запланируешь тренировку.</Muted>
         </Block>
       )}
 
@@ -110,18 +112,22 @@ export default function TemplateScreen({ id }: { id: string }) {
           value={template.name}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => save({ ...template, name: e.target.value })}
         />
+        <ListItem
+          title="В избранном"
+          after={<IOSSwitch label="В избранном" checked={!!template.favorite} onChange={(v) => save({ ...template, favorite: v })} />}
+        />
       </List>
       <List strong inset>
         <ListItem link chevron={false} title={<span className="text-red-500">Удалить шаблон</span>} onClick={() => setConfirmDelete(true)} />
       </List>
       <BlockFooter>
-        Название начни с «Верх» или «Низ» — так тренировка получит цвет в календаре. Изменения в черновике на конкретный день шаблон не трогают.
+        Название начни с «Верх» или «Низ» — так тренировка получит цвет в календаре. Правки в запланированной тренировке шаблон не трогают.
       </BlockFooter>
 
       <div className="fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-gradient-to-t from-[#efeff4] via-[#efeff4] dark:from-black dark:via-black to-transparent">
-        <Button large rounded disabled={!ids.length} onClick={makeDraft}>
-          <Icon name="doc_on_doc" className="!text-[18px] mr-1.5" />
-          Собрать черновик на сегодня
+        <Button large rounded disabled={!ids.length} onClick={() => setDating(true)}>
+          <Icon name="calendar_badge_plus" className="!text-[18px] mr-1.5" />
+          Запланировать
         </Button>
       </div>
 
@@ -156,11 +162,13 @@ export default function TemplateScreen({ id }: { id: string }) {
         </ActionsGroup>
       </Actions>
 
+      <PlanDateDialog opened={dating} onClose={() => setDating(false)} onPick={plan} />
+
       <Dialog
         opened={confirmDelete}
         onBackdropClick={() => setConfirmDelete(false)}
         title="Удалить шаблон?"
-        content="Черновики и тренировки, собранные из него, останутся."
+        content="Запланированные и сделанные по нему тренировки, останутся."
         buttons={
           <>
             <DialogButton onClick={() => setConfirmDelete(false)}>Отмена</DialogButton>

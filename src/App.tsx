@@ -12,6 +12,7 @@ import ExerciseScreen from './screens/ExerciseScreen';
 import DataScreen from './screens/DataScreen';
 import StatsScreen from './screens/StatsScreen';
 import TemplateScreen from './screens/TemplateScreen';
+import TemplatesScreen from './screens/TemplatesScreen';
 import { requestPersist } from './model/store';
 
 function useDarkMode() {
@@ -71,6 +72,7 @@ export default function App() {
           {route.name === 'session' && <SessionScreen id={route.id} />}
           {route.name === 'summary' && <SummaryScreen id={route.id} />}
           {route.name === 'exercises' && <ExercisesScreen />}
+          {route.name === 'templates' && <TemplatesScreen />}
           {route.name === 'template' && <TemplateScreen id={route.id} />}
           {route.name === 'exercise' && <ExerciseScreen id={route.id} />}
           {route.name === 'stats' && <StatsScreen />}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Block, Dialog, DialogButton, List, ListItem, Navbar, Page } from 'konsta/react';
+import { Dialog, DialogButton, List, ListItem, Navbar, Page } from 'konsta/react';
 import { dayInline, dayLabel, deleteWorkout, fmtDate, selectTemplates, getState, isActive, today, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { compare } from '../logic/progress';
@@ -96,80 +96,83 @@ export default function WorkoutsScreen() {
 
       {/* ── Календарь: сделанные и запланированные */}
       <SectionHeader title="Календарь" />
-      <Block strong inset>
-        <Calendar
-          workouts={done}
-          planned={planned}
-          month={month}
-          onMonth={(m) => setCal({ month: m })}
-          selected={selected}
-          onSelect={(d) => setCal({ selected: d })}
-          today={t}
-        />
-      </Block>
-      <List strong inset>
-        {dayPlanned.map((w) => (
-          <Swipeable key={w.id} onAction={() => deleteWorkout(w.id)}>
-            <ListItem
-              component="div"
-              link
-              onClick={() => nav.push({ name: 'plan', id: w.id })}
-              media={<span className={`block w-2.5 h-2.5 rounded-full border-2 ${typeRing(w.title)}`} />}
-              title={w.title}
-              subtitle={`${dayLabel(w.date)} · ${w.entries.length} упр.`}
-              after={w.date < t ? <span className="text-orange-600 dark:text-orange-400">Просрочена</span> : 'В плане'}
-            />
-          </Swipeable>
-        ))}
-        {selected < t && dayPlanned.map((w) => (
-          <ListItem
-            key={`move-${w.id}`}
-            link
-            chevron={false}
-            title={<span className="text-primary">Перенести на сегодня{dayPlanned.length > 1 ? `: ${w.title}` : ''}</span>}
-            onClick={() => {
-              upsertWorkout(reschedule(w, t, t));
-              setCal({ selected: t, month: { y: Number(t.slice(0, 4)), m: Number(t.slice(5, 7)) - 1 } });
-            }}
+      <section className="mx-4 rounded-[26px] overflow-hidden bg-white dark:bg-[#1c1c1e]">
+        <div className="p-4">
+          <Calendar
+            workouts={done}
+            planned={planned}
+            month={month}
+            onMonth={(m) => setCal({ month: m })}
+            selected={selected}
+            onSelect={(d) => setCal({ selected: d })}
+            today={t}
           />
-        ))}
-        {dayWorkouts.map((w) => {
-            const c = verdictCounts(w, workouts);
-            return (
-              <Swipeable key={w.id} onAction={() => setToDelete(w)}>
+        </div>
+        {/* Выбранный день — часть той же карточки */}
+        <List nested className="!my-0 border-t border-black/10 dark:border-white/10">
+          {dayPlanned.map((w) => (
+            <Swipeable key={w.id} onAction={() => deleteWorkout(w.id)}>
               <ListItem
                 component="div"
                 link
-                onClick={() => nav.push({ name: 'workout', id: w.id })}
-                media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(w.title)}`} />}
+                onClick={() => nav.push({ name: 'plan', id: w.id })}
+                media={<span className={`block w-2.5 h-2.5 rounded-full border-2 ${typeRing(w.title)}`} />}
                 title={w.title}
-                subtitle={`${fmtDate(w.date)} · ${w.entries.length} упр.${w.source === 'notion' ? ' · из Notion' : ''}`}
-                after={
-                  <span className="flex gap-2 text-[15px] tabular-nums">
-                    {c.progress > 0 && <span className="text-green-600 dark:text-green-400">↑{c.progress}</span>}
-                    {c.stable > 0 && <span className="text-black/45 dark:text-white/45">={c.stable}</span>}
-                    {c.regress > 0 && <span className="text-red-500">↓{c.regress}</span>}
-                  </span>
-                }
+                subtitle={`${dayLabel(w.date)} · ${w.entries.length} упр.`}
+                after={w.date < t ? <span className="text-orange-600 dark:text-orange-400">Просрочена</span> : 'В плане'}
               />
-              </Swipeable>
-            );
-          })}
-        {!dayWorkouts.length && !dayPlanned.length && selected < t && (
-          <ListItem title={<Muted>{fmtDate(selected)} — тренировок нет</Muted>} />
-        )}
-        {selected >= t && (
-          <ListItem
-            link
-            chevron={false}
-            title={<span className="text-primary">Запланировать на {dayInline(selected)}</span>}
-            onClick={() => setNewOn(selected)}
-          />
-        )}
-      </List>
+            </Swipeable>
+          ))}
+          {selected < t && dayPlanned.map((w) => (
+            <ListItem
+              key={`move-${w.id}`}
+              link
+              chevron={false}
+              title={<span className="text-primary">Перенести на сегодня{dayPlanned.length > 1 ? `: ${w.title}` : ''}</span>}
+              onClick={() => {
+                upsertWorkout(reschedule(w, t, t));
+                setCal({ selected: t, month: { y: Number(t.slice(0, 4)), m: Number(t.slice(5, 7)) - 1 } });
+              }}
+            />
+          ))}
+          {dayWorkouts.map((w) => {
+              const c = verdictCounts(w, workouts);
+              return (
+                <Swipeable key={w.id} onAction={() => setToDelete(w)}>
+                <ListItem
+                  component="div"
+                  link
+                  onClick={() => nav.push({ name: 'workout', id: w.id })}
+                  media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(w.title)}`} />}
+                  title={w.title}
+                  subtitle={`${fmtDate(w.date)} · ${w.entries.length} упр.${w.source === 'notion' ? ' · из Notion' : ''}`}
+                  after={
+                    <span className="flex gap-2 text-[15px] tabular-nums">
+                      {c.progress > 0 && <span className="text-green-600 dark:text-green-400">↑{c.progress}</span>}
+                      {c.stable > 0 && <span className="text-black/45 dark:text-white/45">={c.stable}</span>}
+                      {c.regress > 0 && <span className="text-red-500">↓{c.regress}</span>}
+                    </span>
+                  }
+                />
+                </Swipeable>
+              );
+            })}
+          {!dayWorkouts.length && !dayPlanned.length && selected < t && (
+            <ListItem title={<Muted>{fmtDate(selected)} — тренировок нет</Muted>} />
+          )}
+          {selected >= t && (
+            <ListItem
+              link
+              chevron={false}
+              title={<span className="text-primary">Запланировать на {dayInline(selected)}</span>}
+              onClick={() => setNewOn(selected)}
+            />
+          )}
+        </List>
+      </section>
 
       {/* ── Шаблоны: список на своём экране */}
-      <List strong inset>
+      <List strong inset className="!mt-7">
         <ListItem
           link
           title="Шаблоны"

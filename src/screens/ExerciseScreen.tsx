@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Block, List, ListItem, Navbar, NavbarBackLink, Page, Segmented, SegmentedButton } from 'konsta/react';
-import { fmtDate, useStore } from '../model/store';
+import { fmtDate, upsertExercise, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { compare, fmt, isRepsBased, metrics, summaryLabel } from '../logic/progress';
 import type { Workout } from '../model/types';
 import { Muted, VerdictBadge } from '../ui/common';
-import { NavIconButton } from '../ui/ios';
+import { FavButton, NavIconButton } from '../ui/ios';
 import ExerciseEditor from './ExerciseEditor';
 import { SectionHeader } from '../ui/ios';
 
@@ -35,7 +35,10 @@ export default function ExerciseScreen({ id }: { id: string }) {
       />
       {/* Длинные названия — в контенте, а не в хедере */}
       <div className="px-4 mb-4">
-        <h1 className="text-[28px] font-bold leading-tight">{ex.name}</h1>
+        <div className="flex items-start gap-2">
+          <h1 className="flex-1 text-[28px] font-bold leading-tight">{ex.name}</h1>
+          <FavButton on={ex.favorite} name={ex.name} onToggle={() => upsertExercise({ ...ex, favorite: !ex.favorite })} className="-mt-1 -mr-2" />
+        </div>
         <Muted className="text-[15px]">{[ex.zone, ex.muscles.join(', ')].filter(Boolean).join(' · ')}</Muted>
       </div>
 

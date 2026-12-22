@@ -64,14 +64,16 @@ PWA installed on the phone's home screen. Design in Figma, code with Claude Code
 An iOS-style PWA (Konsta UI, iOS theme). To install on iPhone: Safari → Share → Add to Home Screen.
 
 - **Exercise library** (migrated from Notion): zone, muscle groups, equipment, rep range, weight step, technique notes, archive.
-- **Workout drafts:** exercises picked by mood, set count carried over from last time, warm-up sets, ordering.
+- **Planned workouts:** exercises picked by mood, set count carried over from last time, warm-up sets, ordering.
+- **Planning:** the home screen shows today's planned workout; the calendar marks planned days with an outlined dot. Overdue workouts stay on their original day and can be moved to today.
+- **Templates and favorites:** star templates and exercises, then filter by favorites when planning a workout or picking exercises.
 - **Workout flow:** one set per screen → set stopwatch → rep entry (prefilled) → rest countdown with sound and ±15 s → next set or exercise. The screen stays awake; timers run from timestamps and survive the app being backgrounded.
 - **Overview:** a table of all sets for quick edits, prefilled from last time.
 - **Per-set weight and reps**, warm-up sets (tap the set number → "Р"), two dumbbells (weight of one, doubled in calculations), bodyweight exercises tracked by reps.
 - **Summary:** ↑ progress / = stable / ↓ regression, a recommendation for next time, and a note when exercise order shifted. The ⓘ explains the verdict using your own numbers.
 - **Statistics** and per-exercise history and charts (e1RM / volume).
 - **Local storage** on the device, JSON export and import.
-- **Hypothesis metrics:** share of sets logged with one tap; share of "increase weight" recommendations followed.
+- **Hypothesis metrics:** share of sets logged with one tap; share of "increase weight" recommendations followed; share of workouts planned ahead and done on time.
 
 ## Logic
 

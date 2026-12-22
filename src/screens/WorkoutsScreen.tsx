@@ -1,18 +1,16 @@
 import { useState } from 'react';
-import {
-  Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, Dialog, DialogButton, List, ListItem, Navbar, Page,
-} from 'konsta/react';
-import {
-  deleteTemplate, deleteWorkout, draftFromTemplate, fmtDate, selectTemplates, getState, isActive, isPlanned, today, uid, upsertTemplate, upsertWorkout, useStore,
-} from '../model/store';
+import { Block, Dialog, DialogButton, List, ListItem, Navbar, Page } from 'konsta/react';
+import { dayInline, dayLabel, deleteWorkout, fmtDate, selectTemplates, getState, isActive, today, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { compare } from '../logic/progress';
+import { forStart, plannedByDate, plannedToday, reschedule } from '../logic/schedule';
 import { startWorkout } from '../logic/session';
-import type { Workout, WorkoutTemplate } from '../model/types';
+import type { Workout } from '../model/types';
 import { Icon, Muted } from '../ui/common';
 import { NavIconButton, SectionHeader } from '../ui/ios';
 import Swipeable from '../ui/Swipeable';
-import Calendar, { typeColor } from '../ui/Calendar';
+import PlanPicker from '../ui/PlanPicker';
+import Calendar, { typeColor, typeRing } from '../ui/Calendar';
 
 const byDateDesc = (a: Workout, b: Workout) =>
   a.date === b.date ? (a.startedAt < b.startedAt ? 1 : -1) : a.date < b.date ? 1 : -1;
@@ -30,61 +28,38 @@ export function verdictCounts(w: Workout, all: Workout[]) {
 }
 
 const sets = (w: Workout) => w.entries.reduce((a, e) => a + e.sets.filter((s) => !s.warmup).length, 0);
-const dayLabel = (d: string) => {
-  const t = today();
-  if (d === t) return 'Сегодня';
-  const tm = new Date(t);
-  tm.setDate(tm.getDate() + 1);
-  const tom = `${tm.getFullYear()}-${String(tm.getMonth() + 1).padStart(2, '0')}-${String(tm.getDate()).padStart(2, '0')}`;
-  if (d === tom) return 'Завтра';
-  return fmtDate(d);
-};
 
+/** Месяц и день календаря переживают уход на другой экран, но не смену суток */
+let calMemo: { day: string; month: { y: number; m: number }; selected: string } | null = null;
 
 export default function WorkoutsScreen() {
   const nav = useNav();
   const workouts = useStore((d) => d.workouts);
   const exercises = useStore((d) => d.exercises);
   const templates = useStore(selectTemplates);
-  const [chooser, setChooser] = useState(false);
+  const [newOn, setNewOn] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState<Workout | null>(null);
 
   const t = today();
   const active = workouts.filter(isActive).sort(byDateDesc)[0];
-  const drafts = workouts.filter(isPlanned).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const planned = plannedByDate(workouts);
   const done = workouts.filter((w) => w.finishedAt).sort(byDateDesc);
-  const todayDraft = drafts.find((w) => w.date === t) ?? drafts.find((w) => w.date < t);
+  const todayPlan = plannedToday(workouts, t);
 
-  const lastDay = done[0]?.date ?? t;
-  const [month, setMonth] = useState(() => ({ y: Number(lastDay.slice(0, 4)), m: Number(lastDay.slice(5, 7)) - 1 }));
-  const [selected, setSelected] = useState<string | null>(done[0]?.date ?? null);
+  const [cal, setCalState] = useState(() =>
+    calMemo?.day === t ? calMemo : { day: t, month: { y: Number(t.slice(0, 4)), m: Number(t.slice(5, 7)) - 1 }, selected: t });
+  const setCal = (patch: Partial<typeof cal>) => {
+    calMemo = { ...cal, ...patch };
+    setCalState(calMemo);
+  };
+  const { month, selected } = cal;
   const dayWorkouts = done.filter((w) => w.date === selected);
-
-  const newDraft = (title: string) => {
-    const w: Workout = { id: uid(), date: t, title, note: '', entries: [], startedAt: new Date().toISOString(), status: 'planned' };
-    upsertWorkout(w);
-    setChooser(false);
-    nav.push({ name: 'plan', id: w.id });
-  };
-
-  const fromTemplate = (tpl: WorkoutTemplate) => {
-    const w = draftFromTemplate(tpl, exercises, workouts, t);
-    upsertWorkout(w);
-    setChooser(false);
-    nav.push({ name: 'plan', id: w.id });
-  };
-
-  const newTemplate = () => {
-    const tpl: WorkoutTemplate = { id: uid(), name: '', exerciseIds: [], createdAt: new Date().toISOString() };
-    upsertTemplate(tpl);
-    setChooser(false);
-    nav.push({ name: 'template', id: tpl.id });
-  };
+  const dayPlanned = planned.filter((w) => w.date === selected);
 
   const start = (d: Workout) => {
     if (active) return setBusy(true);
-    upsertWorkout(startWorkout({ ...d, date: t }));
+    upsertWorkout(startWorkout(forStart(d, t)));
     nav.push({ name: 'session', id: d.id });
   };
 
@@ -107,123 +82,104 @@ export default function WorkoutsScreen() {
             lines={active.entries.map((e) => exName(e.exerciseId))}
             primary={{ label: 'Продолжить', icon: 'play_fill', onClick: () => nav.push({ name: 'session', id: active.id }) }}
           />
-        ) : todayDraft ? (
+        ) : todayPlan ? (
           <Hero
-            eyebrow={todayDraft.date === t ? 'Сегодня у тебя' : `Черновик на ${fmtDate(todayDraft.date)}`}
-            title={todayDraft.title}
-            meta={`${todayDraft.entries.length} упр. · ${sets(todayDraft)} подходов`}
-            lines={todayDraft.entries.map((e) => exName(e.exerciseId))}
-            primary={{ label: 'Начать', icon: 'play_fill', onClick: () => start(todayDraft), disabled: !todayDraft.entries.length }}
-            secondary={{ label: 'Изменить', onClick: () => nav.push({ name: 'plan', id: todayDraft.id }) }}
+            eyebrow="Сегодня у тебя"
+            title={todayPlan.title}
+            meta={`${todayPlan.entries.length} упр. · ${sets(todayPlan)} подходов`}
+            lines={todayPlan.entries.map((e) => exName(e.exerciseId))}
+            primary={{ label: 'Начать', icon: 'play_fill', onClick: () => start(todayPlan), disabled: !todayPlan.entries.length }}
+            secondary={{ label: 'Изменить', onClick: () => nav.push({ name: 'plan', id: todayPlan.id }) }}
           />
         ) : null}
       </div>
 
-      {/* ── Черновики */}
-      <SectionHeader title="Черновики" action={{ label: 'Новый', onClick: () => setChooser(true) }} />
-      {drafts.length ? (
-        <List strong inset>
-          {drafts.map((d) => (
-            <Swipeable key={d.id} onAction={() => deleteWorkout(d.id)}>
+      {/* ── Шаблоны: список на своём экране */}
+      <List strong inset className={active || todayPlan ? '!mt-4' : ''}>
+        <ListItem
+          link
+          title="Шаблоны"
+          after={templates.length || ''}
+          media={<Icon name="doc_on_doc" className="!text-[22px] text-primary" />}
+          onClick={() => nav.push({ name: 'templates' })}
+        />
+      </List>
+
+      {/* ── Календарь: сделанные и запланированные */}
+      <SectionHeader title="Календарь" />
+      <Block strong inset>
+        <Calendar
+          workouts={done}
+          planned={planned}
+          month={month}
+          onMonth={(m) => setCal({ month: m })}
+          selected={selected}
+          onSelect={(d) => setCal({ selected: d })}
+          today={t}
+        />
+      </Block>
+      <List strong inset>
+        {dayPlanned.map((w) => (
+          <Swipeable key={w.id} onAction={() => deleteWorkout(w.id)}>
             <ListItem
               component="div"
               link
-              onClick={() => nav.push({ name: 'plan', id: d.id })}
-              media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(d.title)}`} />}
-              title={d.title}
-              subtitle={d.entries.length ? d.entries.map((e) => exName(e.exerciseId)).join(', ') : 'пусто'}
-              after={<span className={d.date === t ? 'text-primary font-semibold' : ''}>{dayLabel(d.date)}</span>}
+              onClick={() => nav.push({ name: 'plan', id: w.id })}
+              media={<span className={`block w-2.5 h-2.5 rounded-full border-2 ${typeRing(w.title)}`} />}
+              title={w.title}
+              subtitle={`${dayLabel(w.date)} · ${w.entries.length} упр.`}
+              after={w.date < t ? <span className="text-orange-600 dark:text-orange-400">Просрочена</span> : 'В плане'}
             />
-            </Swipeable>
-          ))}
-        </List>
-      ) : (
-        <Block strong inset>
-          <Muted className="text-[15px]">Собери тренировки заранее — например, «Верх А» и «Низ Б» — и запускай в зале одним тапом.</Muted>
-        </Block>
-      )}
-
-      {/* ── Шаблоны */}
-      <SectionHeader title="Шаблоны" action={{ label: 'Новый', onClick: newTemplate }} />
-      {templates.length ? (
-        <List strong inset>
-          {templates.map((tpl) => (
-            <Swipeable key={tpl.id} onAction={() => deleteTemplate(tpl.id)}>
+          </Swipeable>
+        ))}
+        {selected < t && dayPlanned.map((w) => (
+          <ListItem
+            key={`move-${w.id}`}
+            link
+            chevron={false}
+            title={<span className="text-primary">Перенести на сегодня{dayPlanned.length > 1 ? `: ${w.title}` : ''}</span>}
+            onClick={() => {
+              upsertWorkout(reschedule(w, t, t));
+              setCal({ selected: t, month: { y: Number(t.slice(0, 4)), m: Number(t.slice(5, 7)) - 1 } });
+            }}
+          />
+        ))}
+        {dayWorkouts.map((w) => {
+            const c = verdictCounts(w, workouts);
+            return (
+              <Swipeable key={w.id} onAction={() => setToDelete(w)}>
               <ListItem
                 component="div"
                 link
-                onClick={() => nav.push({ name: 'template', id: tpl.id })}
-                media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(tpl.name)}`} />}
-                title={tpl.name || 'Без названия'}
-                subtitle={tpl.exerciseIds.length ? tpl.exerciseIds.map(exName).join(', ') : 'пусто'}
-                after={`${tpl.exerciseIds.length} упр.`}
+                onClick={() => nav.push({ name: 'workout', id: w.id })}
+                media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(w.title)}`} />}
+                title={w.title}
+                subtitle={`${fmtDate(w.date)} · ${w.entries.length} упр.${w.source === 'notion' ? ' · из Notion' : ''}`}
+                after={
+                  <span className="flex gap-2 text-[15px] tabular-nums">
+                    {c.progress > 0 && <span className="text-green-600 dark:text-green-400">↑{c.progress}</span>}
+                    {c.stable > 0 && <span className="text-black/45 dark:text-white/45">={c.stable}</span>}
+                    {c.regress > 0 && <span className="text-red-500">↓{c.regress}</span>}
+                  </span>
+                }
               />
-            </Swipeable>
-          ))}
-        </List>
-      ) : (
-        <Block strong inset>
-          <Muted className="text-[15px]">Сохрани постоянные тренировки как шаблоны — черновик на день соберётся в один тап, а веса подставятся из прошлого раза.</Muted>
-        </Block>
-      )}
-
-      {/* ── История: календарь */}
-      <SectionHeader title="История" />
-      <Block strong inset>
-        <Calendar workouts={done} month={month} onMonth={setMonth} selected={selected} onSelect={setSelected} today={t} />
-      </Block>
-      {selected && (
-        <List strong inset>
-          {dayWorkouts.length ? (
-            dayWorkouts.map((w) => {
-              const c = verdictCounts(w, workouts);
-              return (
-                <Swipeable key={w.id} onAction={() => setToDelete(w)}>
-                <ListItem
-                  component="div"
-                  link
-                  onClick={() => nav.push({ name: 'workout', id: w.id })}
-                  media={<span className={`block w-2.5 h-2.5 rounded-full ${typeColor(w.title)}`} />}
-                  title={w.title}
-                  subtitle={`${fmtDate(w.date)} · ${w.entries.length} упр.${w.source === 'notion' ? ' · из Notion' : ''}`}
-                  after={
-                    <span className="flex gap-2 text-[15px] tabular-nums">
-                      {c.progress > 0 && <span className="text-green-600 dark:text-green-400">↑{c.progress}</span>}
-                      {c.stable > 0 && <span className="text-black/45 dark:text-white/45">={c.stable}</span>}
-                      {c.regress > 0 && <span className="text-red-500">↓{c.regress}</span>}
-                    </span>
-                  }
-                />
-                </Swipeable>
-              );
-            })
-          ) : (
-            <ListItem title={<Muted>{fmtDate(selected)} — тренировок нет</Muted>} />
-          )}
-        </List>
-      )}
-
-      <Actions className="!z-50" opened={chooser} onBackdropClick={() => setChooser(false)}>
-        {templates.some((x) => x.exerciseIds.length) && (
-          <ActionsGroup>
-            <ActionsLabel>Из шаблона</ActionsLabel>
-            {templates.filter((x) => x.exerciseIds.length).map((tpl) => (
-              <ActionsButton key={tpl.id} onClick={() => fromTemplate(tpl)}>
-                {tpl.name || 'Без названия'}
-              </ActionsButton>
-            ))}
-          </ActionsGroup>
+              </Swipeable>
+            );
+          })}
+        {!dayWorkouts.length && !dayPlanned.length && selected < t && (
+          <ListItem title={<Muted>{fmtDate(selected)} — тренировок нет</Muted>} />
         )}
-        <ActionsGroup>
-          <ActionsLabel>Пустой черновик</ActionsLabel>
-          <ActionsButton onClick={() => newDraft('Верх')}>Верх</ActionsButton>
-          <ActionsButton onClick={() => newDraft('Низ')}>Низ</ActionsButton>
-          <ActionsButton onClick={() => newDraft('Тренировка')}>Другое</ActionsButton>
-        </ActionsGroup>
-        <ActionsGroup>
-          <ActionsButton bold onClick={() => setChooser(false)}>Отмена</ActionsButton>
-        </ActionsGroup>
-      </Actions>
+        {selected >= t && (
+          <ListItem
+            link
+            chevron={false}
+            title={<span className="text-primary">Запланировать на {dayInline(selected)}</span>}
+            onClick={() => setNewOn(selected)}
+          />
+        )}
+      </List>
+
+      <PlanPicker date={newOn} onClose={() => setNewOn(null)} />
 
       <Dialog
         opened={!!toDelete}

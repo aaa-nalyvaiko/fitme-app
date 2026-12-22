@@ -29,6 +29,7 @@ export interface Exercise {
   archived: boolean;
   /** Отдых после подхода, сек. По умолчанию 90 */
   restSec?: number;
+  favorite?: boolean;
 }
 
 export interface WorkoutSet {
@@ -74,11 +75,15 @@ export interface Workout {
   finishedAt?: string;
   /** Импортировано из Notion — сравнение может быть менее точным */
   source?: 'notion';
-  /** planned — собирается план; active — идёт; нет поля + finishedAt — завершена */
+  /** Исходная плановая дата. Перенос и старт в другой день её не меняют (см. logic/schedule) */
+  plannedFor?: string;
+  /** Когда тренировку запланировали (ISO) */
+  plannedAt?: string;
+  /** planned — запланирована; active — идёт; нет поля + finishedAt — завершена */
   status?: 'planned' | 'active';
   /** Состояние экрана процесса, переживает перезагрузку */
   live?: LiveState;
-  /** Из какого шаблона собран черновик — снимок состава на момент сборки */
+  /** Из какого шаблона собрана тренировка — снимок состава на момент сборки */
   template?: TemplateRef;
 }
 
@@ -88,6 +93,7 @@ export interface WorkoutTemplate {
   name: string;
   exerciseIds: string[];
   createdAt: string;
+  favorite?: boolean;
 }
 
 export interface TemplateRef {

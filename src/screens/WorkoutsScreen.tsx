@@ -7,7 +7,7 @@ import { forStart, plannedByDate, plannedToday, reschedule } from '../logic/sche
 import { startWorkout } from '../logic/session';
 import type { Workout } from '../model/types';
 import { Icon, Muted } from '../ui/common';
-import { NavIconButton, SectionHeader } from '../ui/ios';
+import { NavIconButton } from '../ui/ios';
 import Swipeable from '../ui/Swipeable';
 import PlanPicker from '../ui/PlanPicker';
 import Calendar, { typeColor, typeRing } from '../ui/Calendar';
@@ -95,8 +95,7 @@ export default function WorkoutsScreen() {
       </div>
 
       {/* ── Календарь: сделанные и запланированные */}
-      <SectionHeader title="Календарь" />
-      <section className="mx-4 rounded-[26px] overflow-hidden bg-white dark:bg-[#1c1c1e]">
+      <section className={`mx-4 ${active || todayPlan ? 'mt-4' : ''} rounded-[26px] overflow-hidden bg-white dark:bg-[#1c1c1e]`}>
         <div className="p-4">
           <Calendar
             workouts={done}

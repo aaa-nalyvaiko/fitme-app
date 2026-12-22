@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import {
   Actions, ActionsButton, ActionsGroup, ActionsLabel, Block, BlockFooter, Button, Dialog, DialogButton,
   List, ListInput, ListItem, Navbar, NavbarBackLink, Page, Toast,
 } from 'konsta/react';
 import { buildEntry, dayInline, deleteWorkout, fmtDate, isActive, today, uid, upsertTemplate, upsertWorkout, useStore } from '../model/store';
-import { differsFrom, exerciseIdsOf } from '../logic/templates';
+import { differsFrom } from '../logic/templates';
+import { applyGroups, groupsOf, inSuperset, moveInSets, runAt, shapeOf } from '../logic/supersets';
+import { SWITCH_SEC } from '../logic/session';
+import SetActions from '../ui/SetActions';
 import { useNav } from '../nav';
 import { findPrevious, fmt, isRepsBased, recommend, summaryLabel } from '../logic/progress';
 import { startWorkout } from '../logic/session';
@@ -12,7 +15,7 @@ import { forStart, reschedule } from '../logic/schedule';
 import type { Exercise, Workout, WorkoutEntry } from '../model/types';
 import ExercisePicker from '../ui/ExercisePicker';
 import Swipeable from '../ui/Swipeable';
-import { Icon, Muted, NumInput } from '../ui/common';
+import { Icon, Muted, NumInput, SetTag } from '../ui/common';
 import { IOSStepper, IOSSwitch, NavIconButton, Row, SectionHeader } from '../ui/ios';
 
 const plural = (n: number) => (n % 10 === 1 && n % 100 !== 11 ? 'подход' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'подхода' : 'подходов');
@@ -71,14 +74,11 @@ export default function PlanScreen({ id }: { id: string }) {
   const setWeight = (entryId: string, v: number | null) =>
     patchEntry(entryId, (e) => ({ ...e, sets: e.sets.map((s) => (s.warmup ? s : { ...s, weight: v })) }));
 
+  const groups = groupsOf(workout.entries);
   const menuEntry = workout.entries.find((e) => e.id === menuFor);
   const menuIdx = menuEntry ? workout.entries.indexOf(menuEntry) : -1;
   const move = (dir: -1 | 1) => {
-    const arr = [...workout.entries];
-    const j = menuIdx + dir;
-    if (j < 0 || j >= arr.length) return;
-    [arr[menuIdx], arr[j]] = [arr[j], arr[menuIdx]];
-    save({ ...workout, entries: arr });
+    save({ ...workout, entries: moveInSets(workout.entries, groups, menuIdx, dir) });
     setMenuFor(null);
   };
 
@@ -95,18 +95,18 @@ export default function PlanScreen({ id }: { id: string }) {
 
   /** Новый шаблон из текущего состава. Тренировка привязывается к нему */
   const saveAsTemplate = () => {
-    const tpl = { id: uid(), name: workout.title, exerciseIds: exerciseIdsOf(workout), createdAt: new Date().toISOString() };
+    const tpl = { id: uid(), name: workout.title, ...shapeOf(workout), createdAt: new Date().toISOString() };
     upsertTemplate(tpl);
-    save({ ...workout, template: { id: tpl.id, name: tpl.name, exerciseIds: tpl.exerciseIds } });
+    save({ ...workout, template: { id: tpl.id, name: tpl.name, ...shapeOf(workout) } });
     flashTpl(`Шаблон «${tpl.name}» создан`);
   };
 
   /** Перенести сегодняшние правки состава в исходный шаблон */
   const updateTemplate = () => {
     if (!sourceTemplate) return;
-    const exerciseIds = exerciseIdsOf(workout);
-    upsertTemplate({ ...sourceTemplate, exerciseIds });
-    save({ ...workout, template: { id: sourceTemplate.id, name: sourceTemplate.name, exerciseIds } });
+    const shape = shapeOf(workout);
+    upsertTemplate({ ...sourceTemplate, ...shape });
+    save({ ...workout, template: { id: sourceTemplate.id, name: sourceTemplate.name, ...shape } });
     flashTpl(`Шаблон «${sourceTemplate.name}» обновлён`);
   };
 
@@ -138,8 +138,14 @@ export default function PlanScreen({ id }: { id: string }) {
         const rec = prev ? prev.entry.recommendation ?? recommend(prev.entry, ex) : null;
         const canApply = !!rec && rec.weight != null && (rec.kind === 'increase' || rec.kind === 'decrease') && first?.weight !== rec.weight;
         const weighted = !isRepsBased(ex);
+        const inSet = inSuperset(groups, i);
+        const [from, to] = runAt(groups, i);
         return (
-          <Swipeable as="div" key={entry.id} className="mx-4 mb-4 rounded-[22px]" onAction={() => save({ ...workout, entries: workout.entries.filter((e) => e.id !== entry.id) })}>
+          <Fragment key={entry.id}>
+          {inSet && i === from && (
+            <div className="px-8 mb-2 flex items-center gap-2 text-[13px]"><SetTag /><Muted>подходы подряд, {SWITCH_SEC} с на смену</Muted></div>
+          )}
+          <Swipeable as="div" className={`mx-4 rounded-[22px] ${inSet && i < to ? 'mb-1' : 'mb-4'}`} onAction={() => save({ ...workout, entries: workout.entries.filter((e) => e.id !== entry.id) })}>
           <section className="bg-white dark:bg-[#1c1c1e] overflow-hidden">
             {/* Заголовок карточки */}
             <div className="flex items-start gap-3 px-4 pt-3.5 pb-3">
@@ -203,6 +209,7 @@ export default function PlanScreen({ id }: { id: string }) {
             </div>
           </section>
           </Swipeable>
+          </Fragment>
         );
       })}
 
@@ -268,6 +275,7 @@ export default function PlanScreen({ id }: { id: string }) {
           <ActionsLabel>{menuEntry && exById(menuEntry.exerciseId)?.name}</ActionsLabel>
           <ActionsButton onClick={() => move(-1)} disabled={menuIdx <= 0}>Переместить выше</ActionsButton>
           <ActionsButton onClick={() => move(1)} disabled={menuIdx >= workout.entries.length - 1}>Переместить ниже</ActionsButton>
+          <SetActions groups={groups} idx={menuIdx} onChange={(g) => { save({ ...workout, entries: applyGroups(workout.entries, g) }); setMenuFor(null); }} />
           <ActionsButton className="!text-red-500" onClick={() => { save({ ...workout, entries: workout.entries.filter((e) => e.id !== menuFor) }); setMenuFor(null); }}>
             Удалить из тренировки
           </ActionsButton>

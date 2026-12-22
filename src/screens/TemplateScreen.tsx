@@ -5,12 +5,14 @@ import {
 } from 'konsta/react';
 import { deleteTemplate, getState, planFromTemplate, upsertTemplate, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
-import { moveId, toggleId } from '../logic/templates';
+import { toggleId } from '../logic/templates';
+import { inSuperset, moveInSets, packGroups, templateGroups, withIds } from '../logic/supersets';
+import SetActions from '../ui/SetActions';
 import type { Exercise, Workout, WorkoutTemplate } from '../model/types';
 import ExercisePicker from '../ui/ExercisePicker';
 import PlanDateDialog from '../ui/PlanDateDialog';
 import Swipeable from '../ui/Swipeable';
-import { Icon, Muted } from '../ui/common';
+import { Icon, Muted, SetTag } from '../ui/common';
 import { IOSSwitch, NavIconButton, SectionHeader } from '../ui/ios';
 
 /** Пустой шаблон при выходе с экрана удаляется — не копим мусор */
@@ -34,6 +36,7 @@ export default function TemplateScreen({ id }: { id: string }) {
   const save = (t: WorkoutTemplate) => upsertTemplate(t);
   const exById = (eid: string) => exercises.find((e) => e.id === eid);
   const ids = template.exerciseIds;
+  const groups = templateGroups(template);
 
   // Пикер работает с тренировкой — подаём ему шаблон в её форме
   const asWorkout: Workout = {
@@ -41,7 +44,7 @@ export default function TemplateScreen({ id }: { id: string }) {
     entries: ids.map((x) => ({ id: x, exerciseId: x, note: '', sets: [] })),
   };
 
-  const toggle = (ex: Exercise) => save({ ...template, exerciseIds: toggleId(ids, ex.id) });
+  const toggle = (ex: Exercise) => save(withIds(template, toggleId(ids, ex.id)));
 
   const back = () => {
     dropIfEmpty(id);
@@ -70,7 +73,7 @@ export default function TemplateScreen({ id }: { id: string }) {
           {ids.map((eid, i) => {
             const ex = exById(eid);
             return (
-              <Swipeable key={eid} onAction={() => save({ ...template, exerciseIds: ids.filter((x) => x !== eid) })}>
+              <Swipeable key={eid} onAction={() => save(withIds(template, ids.filter((x) => x !== eid)))}>
                 <ListItem
                   component="div"
                   media={
@@ -79,7 +82,7 @@ export default function TemplateScreen({ id }: { id: string }) {
                     </span>
                   }
                   title={ex ? ex.name : <Muted>Упражнение удалено</Muted>}
-                  subtitle={ex ? `${ex.muscles.join(', ')}${ex.archived ? ' · в архиве' : ''}` : undefined}
+                  subtitle={ex ? <>{inSuperset(groups, i) && <SetTag className="mr-2" />}{ex.muscles.join(', ')}{ex.archived ? ' · в архиве' : ''}</> : undefined}
                   after={
                     <button aria-label="Действия" className="text-primary p-1" onClick={() => setMenuIdx(i)}>
                       <Icon name="ellipsis_circle" className="!text-[22px]" />
@@ -121,7 +124,7 @@ export default function TemplateScreen({ id }: { id: string }) {
         <ListItem link chevron={false} title={<span className="text-red-500">Удалить шаблон</span>} onClick={() => setConfirmDelete(true)} />
       </List>
       <BlockFooter>
-        Название начни с «Верх» или «Низ» — так тренировка получит цвет в календаре. Правки в запланированной тренировке шаблон не трогают.
+        Чтобы собрать сет, нажми ⋯ у упражнения → «Объединить в сет со следующим». Название начни с «Верх» или «Низ» — так тренировка получит цвет в календаре. Правки в запланированной тренировке шаблон не трогают.
       </BlockFooter>
 
       <div className="fixed left-0 right-0 bottom-0 z-30 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] bg-gradient-to-t from-[#efeff4] via-[#efeff4] dark:from-black dark:via-black to-transparent">
@@ -144,16 +147,17 @@ export default function TemplateScreen({ id }: { id: string }) {
       <Actions opened={menuIdx != null} onBackdropClick={() => setMenuIdx(null)}>
         <ActionsGroup>
           <ActionsLabel>{menuEx?.name ?? 'Упражнение'}</ActionsLabel>
-          <ActionsButton disabled={!menuIdx} onClick={() => { save({ ...template, exerciseIds: moveId(ids, menuIdx!, -1) }); setMenuIdx(null); }}>
+          <ActionsButton disabled={!menuIdx} onClick={() => { save(withIds(template, moveInSets(ids, groups, menuIdx!, -1))); setMenuIdx(null); }}>
             Переместить выше
           </ActionsButton>
           <ActionsButton
             disabled={menuIdx == null || menuIdx >= ids.length - 1}
-            onClick={() => { save({ ...template, exerciseIds: moveId(ids, menuIdx!, 1) }); setMenuIdx(null); }}
+            onClick={() => { save(withIds(template, moveInSets(ids, groups, menuIdx!, 1))); setMenuIdx(null); }}
           >
             Переместить ниже
           </ActionsButton>
-          <ActionsButton className="!text-red-500" onClick={() => { save({ ...template, exerciseIds: ids.filter((_, i) => i !== menuIdx) }); setMenuIdx(null); }}>
+          <SetActions groups={groups} idx={menuIdx ?? -1} onChange={(g) => { save({ ...template, supersets: packGroups(ids, g) }); setMenuIdx(null); }} />
+          <ActionsButton className="!text-red-500" onClick={() => { save(withIds(template, ids.filter((_, i) => i !== menuIdx))); setMenuIdx(null); }}>
             Убрать из шаблона
           </ActionsButton>
         </ActionsGroup>

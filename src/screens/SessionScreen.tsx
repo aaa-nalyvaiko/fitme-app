@@ -4,10 +4,11 @@ import { finishWorkout, uid, upsertWorkout, useStore } from '../model/store';
 import { useNav } from '../nav';
 import { findPrevious, fmt, isRepsBased } from '../logic/progress';
 import {
-  addSetHere, adjustRest, beginSet, endRest, endSet, ensureLive, goTo, saveSet, secSince, skipExercise,
+  addSetHere, adjustRest, beginSet, endRest, endSet, ensureLive, goTo, saveSet, secSince, skipExercise, switchTarget, SWITCH_SEC,
 } from '../logic/session';
 import type { Exercise, Workout } from '../model/types';
-import { Icon, Muted } from '../ui/common';
+import { groupsOf, inSuperset } from '../logic/supersets';
+import { Icon, Muted, SetTag } from '../ui/common';
 import { SectionHeader } from '../ui/ios';
 
 // ── Помощники: тик, звук, экран не гаснет
@@ -136,6 +137,16 @@ export default function SessionScreen({ id }: { id: string }) {
     }
   }, [now, w, live]);
 
+  // В сете время на смену позиции идёт, пока вводятся повторы. Сигнал — когда пора начинать
+  const next = w && live && (live.phase === 'reps' || live.phase === 'set' || live.phase === 'ready') ? switchTarget(w) : null;
+  const switchLeft = live?.phase === 'reps' && next ? SWITCH_SEC - secSince(live.phaseStartedAt, now) : null;
+  const nextName = next ? exercises.find((e) => e.id === w!.entries[next.entryIdx].exerciseId)?.name : undefined;
+  useEffect(() => {
+    if (switchLeft == null || switchLeft > 0 || !live || fired.current === live.phaseStartedAt) return;
+    fired.current = live.phaseStartedAt;
+    beep();
+  }, [switchLeft, live]);
+
   const prev = useMemo(() => (w && ex ? findPrevious(workouts, ex.id, w) : null), [workouts, ex, w]);
 
   if (!stored) return null;
@@ -232,6 +243,7 @@ export default function SessionScreen({ id }: { id: string }) {
                 <Muted className="text-[13px]">
                   Упражнение {live.entryIdx + 1} из {w.entries.length}
                 </Muted>
+                {inSuperset(groupsOf(w.entries), live.entryIdx) && <SetTag className="ml-2" />}
                 <div className="text-[22px] font-semibold leading-tight mt-0.5">{ex.name}</div>
               </div>
               <button aria-label="Техника" className="text-primary pt-1" onClick={() => setTech(true)}>
@@ -266,6 +278,9 @@ export default function SessionScreen({ id }: { id: string }) {
                   : 'в прошлый раз —'}
               </Muted>
             </div>
+            {nextName && live.phase !== 'reps' && (
+              <div className="mt-1 text-[15px]"><Muted>Сразу после: </Muted>{nextName}</div>
+            )}
           </Block>
 
           {/* Фаза */}
@@ -311,6 +326,12 @@ export default function SessionScreen({ id }: { id: string }) {
 
           {live.phase === 'reps' && (
             <Block strong inset>
+              {switchLeft != null && (
+                <div className={`mb-4 px-3 py-2 rounded-xl flex items-center gap-2 text-[15px] ${switchLeft > 0 ? 'bg-primary/10' : 'bg-orange-500/15'}`}>
+                  <span className="flex-1 leading-snug"><Muted>Дальше: </Muted><b>{nextName}</b></span>
+                  <span className="font-semibold tabular-nums">{switchLeft > 0 ? clock(switchLeft) : 'пора'}</span>
+                </div>
+              )}
               <BigValue
                 label="Сколько повторов?"
                 value={draftR}
@@ -355,7 +376,7 @@ export default function SessionScreen({ id }: { id: string }) {
                   save(saveSet(w, repsBased ? null : draftW, draftR, draftW !== set.weight || draftR !== set.reps, exercises)),
                 )}
               >
-                <Icon name="checkmark_alt" className="!text-[18px] mr-1.5" /> Сохранить
+                <Icon name="checkmark_alt" className="!text-[18px] mr-1.5" /> {switchLeft != null && switchLeft <= 0 ? 'Сохранить и начать' : 'Сохранить'}
               </Button>
             </Block>
           )}
@@ -404,6 +425,7 @@ export default function SessionScreen({ id }: { id: string }) {
                 )
               }
               title={<span className={current ? 'font-semibold' : ''}>{x?.name ?? '—'}</span>}
+              subtitle={inSuperset(groupsOf(w.entries), i) ? <SetTag /> : undefined}
               after={<span className="text-[15px] tabular-nums">{d}/{e.sets.length}</span>}
             />
           );
@@ -456,7 +478,7 @@ function Rest({ w, now, exercises, onSkip, onAdjust }: { w: Workout; now: number
   const sameExercise = live.restAfter?.entryIdx === live.entryIdx;
   return (
     <Block strong inset className="text-center">
-      <Muted className="text-[13px] uppercase tracking-wide">Отдых</Muted>
+      <Muted className="text-[13px] uppercase tracking-wide">{live.switching ? 'Сет: займи позицию' : 'Отдых'}</Muted>
       <div className="relative w-[200px] h-[200px] mx-auto my-3">
         <svg viewBox="0 0 200 200" className="w-full h-full -rotate-90" aria-hidden>
           <circle cx="100" cy="100" r={R} fill="none" strokeWidth="10" className="stroke-black/10 dark:stroke-white/15" />
@@ -489,9 +511,11 @@ function Rest({ w, now, exercises, onSkip, onAdjust }: { w: Workout; now: number
         ) : (
           <b>{nextEx?.name}</b>
         )}
+        {live.switching && nextSet?.weight != null && <div className="mt-0.5 text-[20px] font-semibold tabular-nums">{fmt(nextSet.weight)} {nextEx?.twoDumbbells ? 'кг × 2' : 'кг'}</div>}
+        {live.switching && <Muted className="block mt-1 text-[13px]">Подход начнётся сам</Muted>}
       </div>
       <Button large rounded clear className="mt-2" onClick={onSkip}>
-        Пропустить отдых
+        {live.switching ? 'Начать сейчас' : 'Пропустить отдых'}
       </Button>
     </Block>
   );

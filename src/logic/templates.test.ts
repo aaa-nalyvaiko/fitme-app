@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { differsFrom, exerciseIdsOf, moveId, templateAdherence, toggleId } from './templates';
+import { differsFrom, templateAdherence, toggleId } from './templates';
 import type { Workout } from '../model/types';
 
 const w = (ids: string[], extra: Partial<Workout> = {}): Workout => ({
@@ -9,8 +9,9 @@ const w = (ids: string[], extra: Partial<Workout> = {}): Workout => ({
 });
 
 describe('templates', () => {
-  it('состав без повторов в порядке тренировки', () => {
-    expect(exerciseIdsOf(w(['A', 'B', 'A']))).toEqual(['A', 'B']);
+  it('повтор упражнения отличием не считается, новый сет — считается', () => {
+    expect(differsFrom(w(['A', 'B', 'A']), { exerciseIds: ['A', 'B'] })).toBe(false);
+    expect(differsFrom(w(['A', 'B']), { exerciseIds: ['A', 'B'], supersets: { A: 's', B: 's' } })).toBe(true);
   });
 
   it('изменение порядка или состава считается отличием', () => {
@@ -30,10 +31,8 @@ describe('templates', () => {
     expect(templateAdherence(list)).toEqual({ total: 2, unchanged: 1 });
   });
 
-  it('toggle и перемещение', () => {
+  it('toggle', () => {
     expect(toggleId(['A'], 'B')).toEqual(['A', 'B']);
     expect(toggleId(['A', 'B'], 'A')).toEqual(['B']);
-    expect(moveId(['A', 'B', 'C'], 0, 1)).toEqual(['B', 'A', 'C']);
-    expect(moveId(['A', 'B'], 0, -1)).toEqual(['A', 'B']);
   });
 });
